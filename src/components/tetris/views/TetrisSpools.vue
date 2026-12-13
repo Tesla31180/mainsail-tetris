@@ -44,7 +44,9 @@ export default class TetrisSpools extends Mixins(TetrisMixin) {
     }
 
     get footnote(): string {
-        if (!this.bufferFound) return "L'objet rp2040_buffer n'est pas publié par Klipper : état des outils inconnu."
+        if (!this.bufferFound) {
+            return 'Le buffer ne publie encore aucune donnée : l’outil actif est lu sur l’angle du servo.'
+        }
         if (this.tools.some((tool) => tool.grams !== null)) return 'Poids restant publié par le buffer.'
 
         return 'Le poids restant s’affichera ici dès que le firmware du buffer le publiera.'

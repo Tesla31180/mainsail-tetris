@@ -15,6 +15,8 @@ export type PlainObject = Record<string, unknown>
 export interface TetrisTool {
     tool: ToolName
     active: boolean
+    /** true when the active tool is known (from the buffer, the tracker, saved variables or the servo angle) */
+    known: boolean
     /** FEED / RETRACT / HOLD / … or null if unknown */
     mode: string | null
     /** true / false, null if unknown */
@@ -128,6 +130,8 @@ export interface BufferSources {
     buffer: PlainObject
     tracker: PlainObject
     saved: PlainObject
+    /** tool selected by the servo angle, the fallback while the buffer publishes nothing */
+    servoTool: ToolName | null
 }
 
 export function activeTool(sources: BufferSources): ToolName | null {
@@ -136,16 +140,46 @@ export function activeTool(sources: BufferSources): ToolName | null {
         ['active_tool', 'active_slot', 'current_tool', 'tool', 'slot', 'active', 'tool_state', 'outil']
     )
 
-    return normalizeTool(value)
+    return normalizeTool(value) ?? sources.servoTool
+}
+
+/** Servo angles of the two tools on this printer (T0 / T1 macros) */
+export const SERVO_ANGLES: Record<ToolName, number> = { T0: 175, T1: 5 }
+
+/** Klipper servo defaults ([servo] section) */
+const SERVO_PERIOD = 0.02
+const SERVO_MIN_WIDTH = 0.001
+const SERVO_MAX_WIDTH = 0.002
+const SERVO_MAX_ANGLE = 180
+
+/**
+ * Tool selected by the servo: Klipper publishes the PWM value of the servo (pulse width / 20 ms),
+ * converted back to an angle with the servo settings, then the nearest tool angle wins.
+ */
+export function toolFromServo(status: PlainObject, settings: PlainObject): ToolName | null {
+    const value = status.value
+    if (typeof value !== 'number' || value <= 0) return null
+
+    const minWidth = typeof settings.minimum_pulse_width === 'number' ? settings.minimum_pulse_width : SERVO_MIN_WIDTH
+    const maxWidth = typeof settings.maximum_pulse_width === 'number' ? settings.maximum_pulse_width : SERVO_MAX_WIDTH
+    const maxAngle = typeof settings.maximum_servo_angle === 'number' ? settings.maximum_servo_angle : SERVO_MAX_ANGLE
+    if (maxWidth <= minWidth) return null
+
+    const angle = ((value * SERVO_PERIOD - minWidth) / (maxWidth - minWidth)) * maxAngle
+
+    return Math.abs(angle - SERVO_ANGLES.T0) <= Math.abs(angle - SERVO_ANGLES.T1) ? 'T0' : 'T1'
 }
 
 export function readTool(sources: BufferSources, tool: ToolName): TetrisTool {
     const { buffer, tracker } = sources
     const jam = asText(toolField(buffer, tool, ['jam', 'jammed']))
 
+    const active = activeTool(sources)
+
     return {
         tool,
-        active: activeTool(sources) === tool,
+        active: active === tool,
+        known: active !== null,
         mode: asText(toolField(buffer, tool, ['mode', 'state', 'wanted_mode']))?.toUpperCase() ?? null,
         filament: asBool(toolField(buffer, tool, ['filament', 'filament_present', 'filament_detected', 'loaded'])),
         jam: jam === '0' || jam?.toLowerCase() === 'none' ? null : jam,

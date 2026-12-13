@@ -1,10 +1,13 @@
 name: Tetris — publier une version
 
-run-name: Tetris v${{ github.event.inputs.version }}
+run-name: Tetris ${{ github.event.inputs.version && format('v{0}', github.event.inputs.version) || github.ref_name }}
 
-# Lancement à la main depuis l'onglet Actions : on donne un numéro (ex. 2.19.0-tetris.1),
-# GitHub assemble l'interface et publie mainsail.zip dans une « Release ».
-# Le Raspberry Pi la récupère ensuite via les mises à jour de Mainsail (Moonraker, type web).
+# Deux façons de lancer :
+#  - à la main depuis l'onglet Actions, avec un numéro (ex. 2.19.0-tetris.1) ;
+#  - en poussant une étiquette (tag) du type v2.19.0-tetris.1.
+# GitHub assemble l'interface et publie mainsail-tetris.zip (et une copie mainsail.zip) dans une « Release ».
+# Le Raspberry Pi la récupère ensuite via les mises à jour de Mainsail (Moonraker, type web, section
+# [update_manager mainsail-tetris] : Moonraker cherche l'archive « mainsail-tetris.zip »).
 on:
   workflow_dispatch:
     inputs:
@@ -12,6 +15,9 @@ on:
         type: string
         description: Numéro de version (ex. 2.19.0-tetris.1)
         required: true
+  push:
+    tags:
+      - 'v*-tetris.*'
 
 permissions:
   contents: write
@@ -24,6 +30,16 @@ jobs:
       - name: Récupérer le code
         uses: actions/checkout@v4
 
+      - name: Numéro de version
+        id: version
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          VERSION="${INPUT_VERSION:-${GITHUB_REF_NAME#v}}"
+          VERSION="${VERSION#v}"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version : $VERSION"
+
       - name: Installer Node.js
         uses: actions/setup-node@v4
         with:
@@ -35,17 +51,24 @@ jobs:
 
       - name: Assembler l'interface
         env:
-          TETRIS_VERSION: v${{ github.event.inputs.version }}
+          TETRIS_VERSION: ${{ steps.version.outputs.version }}
         run: npm run build
 
       - name: Vérifier l'identité de la version
-        run: cat ./dist/release_info.json
+        run: |
+          cat ./dist/release_info.json
+          grep -q '"version":"v${{ steps.version.outputs.version }}"' ./dist/release_info.json
+          unzip -l ./dist/mainsail.zip | grep -q release_info.json
+          cp ./dist/mainsail.zip ./dist/mainsail-tetris.zip
 
       - name: Publier la version
         uses: softprops/action-gh-release@v2
         with:
-          name: Tetris v${{ github.event.inputs.version }}
-          tag_name: v${{ github.event.inputs.version }}
+          name: Tetris v${{ steps.version.outputs.version }}
+          tag_name: v${{ steps.version.outputs.version }}
           target_commitish: ${{ github.sha }}
-          files: ./dist/mainsail.zip
-          body: Version ${{ github.event.inputs.version }} de l'interface Tetris (basée sur Mainsail).
+          files: |
+            ./dist/mainsail-tetris.zip
+            ./dist/mainsail.zip
+            ./tetris/install/install_tetris.sh
+          body: Version ${{ steps.version.outputs.version }} de l'interface Tetris (basée sur Mainsail).

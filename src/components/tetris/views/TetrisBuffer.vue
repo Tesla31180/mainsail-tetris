@@ -72,12 +72,12 @@ export default class TetrisBuffer extends Mixins(TetrisMixin) {
             {
                 title: 'rp2040_buffer · Klipper',
                 fields: this.rows(this.bufferSources.buffer),
-                empty: "L'objet rp2040_buffer n'est pas publié (module absent ou Klipper arrêté).",
+                empty: 'Le module ne publie encore aucun champ : ils apparaîtront ici tout seuls.',
             },
             {
                 title: '_FT_STATE · filament tracker',
                 fields: this.rows(this.bufferSources.tracker),
-                empty: 'La macro _FT_STATE n’existe pas ou n’a pas encore de variables.',
+                empty: 'La macro _FT_STATE n’a pas encore de variables : elles apparaîtront ici toutes seules.',
             },
         ]
     }

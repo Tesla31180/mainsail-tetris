@@ -12,6 +12,8 @@ const { WebSocketServer } = require('ws')
 const DIST = path.resolve(process.argv[2] ?? 'dist')
 const PORT = Number(process.argv[3] ?? 8090)
 const SCENARIO = process.argv[4] ?? 'printing'
+// 5e argument « buffer » : simule un futur firmware qui publie ses champs (vide sur la vraie machine au 13/12/2026)
+const WITH_BUFFER = process.argv[5] === 'buffer'
 
 const MESH = [
     [-0.271611, -0.169763, -0.105414, -0.035125, 0.029712, 0.059623, 0.049604, 0.007919, -0.067934, -0.144619],
@@ -96,6 +98,7 @@ const settings = {
     pause_resume: {},
     display_status: {},
     'temperature_sensor raspberry_pi': { sensor_type: 'temperature_host' },
+    'servo selecteur': { minimum_pulse_width: 0.001, maximum_pulse_width: 0.002, maximum_servo_angle: 180 },
     'temperature_sensor skr': { sensor_type: 'temperature_mcu', sensor_mcu: 'mcu' },
     ...Object.fromEntries(macros.map((name) => [`gcode_macro ${name.toLowerCase()}`, { gcode: '' }])),
 }
@@ -172,23 +175,27 @@ const status = {
         mesh_matrix: MESH,
         profiles: { default: { points: MESH, mesh_params: {} }, chaud_80: { points: MESH, mesh_params: {} } },
     },
-    rp2040_buffer: {
-        active_tool: 'T0',
-        locked: printing,
-        synced: true,
-        fw_version: '2.1',
-        t0: { mode: 'FEED', filament: true, jam: 'NONE' },
-        t1: { mode: 'HOLD', filament: true, jam: 'NONE' },
-    },
-    'gcode_macro _FT_STATE': {
-        active_slot: 'T0',
-        t0_material: 'PLA Natural',
-        t0_color: 'naturel',
-        t1_material: 'PLA Noir',
-        t1_color: 'noir',
-        t0_remaining_g: 612,
-        t1_remaining_g: 840,
-    },
+    rp2040_buffer: WITH_BUFFER
+        ? {
+              active_tool: 'T0',
+              locked: printing,
+              synced: true,
+              fw_version: '2.1',
+              t0: { mode: 'FEED', filament: true, jam: 'NONE' },
+              t1: { mode: 'HOLD', filament: true, jam: 'NONE' },
+          }
+        : {},
+    'gcode_macro _FT_STATE': WITH_BUFFER
+        ? {
+              active_slot: 'T0',
+              t0_material: 'PLA Natural',
+              t0_color: 'naturel',
+              t1_material: 'PLA Noir',
+              t1_color: 'noir',
+              t0_remaining_g: 612,
+              t1_remaining_g: 840,
+          }
+        : {},
     'gcode_macro _NETTOYAGE_CONFIG': {
         passes: 5,
         x_min: 5,
@@ -202,7 +209,9 @@ const status = {
         pause_at_layer: { enable: false, layer: 0, call: 'PAUSE' },
         pause_next_layer: { enable: false, call: 'PAUSE' },
     },
-    save_variables: { variables: { tool_state: 'T0' } },
+    save_variables: {},
+    // T0 : servo à 175° → largeur 1,972 ms → valeur PWM 0,0986
+    'servo selecteur': { value: 0.09861 },
     system_stats: { sysload: 0.4, cputime: 100, memavail: 500000 },
 }
 

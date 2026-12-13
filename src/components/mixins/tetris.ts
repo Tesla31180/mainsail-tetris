@@ -2,7 +2,7 @@ import Component from 'vue-class-component'
 import { Mixins } from 'vue-property-decorator'
 import BaseMixin from '@/components/mixins/base'
 import { commandName, humanize, PRINT_GUARD } from '@/components/tetris/helpers'
-import { BufferSources, isPlainObject, PlainObject } from '@/components/tetris/buffer'
+import { BufferSources, isPlainObject, PlainObject, ToolName, toolFromServo } from '@/components/tetris/buffer'
 
 /** Common logic of the Tetris components: printer access, command existence and the print guard */
 @Component
@@ -20,7 +20,21 @@ export default class TetrisMixin extends Mixins(BaseMixin) {
             buffer: this.printerObject('rp2040_buffer'),
             tracker: this.printerObject('gcode_macro _FT_STATE'),
             saved: this.printerObject('save_variables').variables as PlainObject,
+            servoTool: this.servoTool,
         }
+    }
+
+    /** Tool selected by the first [servo] of the config, null when unknown (servo off or absent) */
+    get servoTool(): ToolName | null {
+        const printer = this.$store.state.printer as Record<string, unknown>
+        const settings = (this.$store.state.printer.configfile?.settings ?? {}) as Record<string, unknown>
+        const key = Object.keys(printer).find((name) => name.startsWith('servo '))
+        if (!key) return null
+
+        const status = printer[key]
+        const config = settings[key.toLowerCase()]
+
+        return isPlainObject(status) ? toolFromServo(status, isPlainObject(config) ? config : {}) : null
     }
 
     /** Temperature sensors that are not heaters (MCU boards, Raspberry Pi, chamber…) */

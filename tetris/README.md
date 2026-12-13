@@ -46,8 +46,9 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
 1. ✅ Accueil, dock et panneaux branchés sur l'imprimante (13/12/2026).
 2. Toutes les rubriques et réglages.
 3. Rubriques détachables + mémorisation de la disposition.
-4. Script d'installation (`install_tetris.sh`, Mainsail d'origine gardé sur le port 8080, retour arrière)
-   et PDF détaillé pour débutant.
+4. ✅ Script d'installation (`tetris/install/install_tetris.sh`, Mainsail d'origine gardé sur le port 8080 — ou le
+   premier libre parmi 8081, 8082, 8888 si la webcam occupe 8080 —, retour arrière avec `--retour`) et PDF
+   détaillé pour débutant (13/12/2026).
 
 ## Où est le code (étape 1)
 
@@ -69,18 +70,34 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
   Tetris. En plus de la liste validée : `T0` / `T1` / `TOOL_T*`, `RP2040_LOAD` / `UNLOAD`, `SAVE_CONFIG`.
 - Redémarrages, flash, annulation, extinction du Pi : deuxième clic de confirmation (4 s).
 - Curseurs : une seule commande envoyée au relâchement (ou à chaque − / +).
-- Courbes « Depuis le début » : limitées par `[data_store] temperature_store_size` de Moonraker (1200 s par
-  défaut). À augmenter à l'étape 4 (par ex. 43200 = 12 h).
-- T0 / T1 : les noms exacts des champs de `rp2040_buffer` et de `_FT_STATE` ne sont pas encore connus ; `buffer.ts`
-  essaie plusieurs noms (`active_tool`, `t0.mode`, `t0_mode`…). Tous les champs publiés sont listés tels quels dans
-  Outils & filament › Buffer. Le poids restant ne s'affiche que s'il vient de `rp2040_buffer` (pas du tracker).
+- Courbes « Depuis le début » : limitées par `[data_store] temperature_store_size` de Moonraker (1200 s ≈ 20 min,
+  validé tel quel).
+- T0 / T1 : au 13/12/2026, `rp2040_buffer`, `_FT_STATE` et `save_variables` ne publient aucun champ. L'outil actif
+  est donc lu sur l'angle du servo (`servo …` : valeur PWM → angle, 175° = T0, 5° = T1). Dès que le buffer publiera
+  des champs, `buffer.ts` essaie plusieurs noms (`active_tool`, `t0.mode`, `t0_mode`…) et tous les champs publiés
+  sont listés tels quels dans Outils & filament › Buffer. Le poids restant ne s'affiche que s'il vient de
+  `rp2040_buffer` (pas du tracker).
 
 ### Tester sans imprimante
 
 `tetris/outils/faux-moonraker.mjs` (Node + `ws`) sert `dist/` et répond aux appels de Mainsail ; scénarios
 `printing`, `paused`, `idle`, `shutdown`. `tetris/outils/captures.py` prend des captures avec Playwright.
 
+## Installation sur le Pi
+
+Le guide pas à pas est le PDF « Installer Tetris ». En résumé, en SSH sur le Pi :
+
+```bash
+curl -fsSL -o install_tetris.sh https://github.com/Tesla31180/mainsail-tetris/releases/latest/download/install_tetris.sh
+bash install_tetris.sh            # installer
+bash install_tetris.sh --retour   # revenir à Mainsail d'origine
+```
+
+Mises à jour ensuite : section `[update_manager mainsail-tetris]` (ajoutée par le script) → Moonraker télécharge
+`mainsail-tetris.zip` de la dernière Release.
+
 ## Publier une version
 
-Onglet **Actions** › « Tetris — publier une version » › **Run workflow**, numéro du type `2.19.0-tetris.1`.
-Le fichier `mainsail.zip` est publié dans les Releases ; le Pi le récupère via les mises à jour de Mainsail.
+Onglet **Actions** › « Tetris — publier une version » › **Run workflow**, numéro du type `2.19.0-tetris.1` ; ou
+pousser une étiquette `v2.19.0-tetris.N`.
+Les fichiers `mainsail-tetris.zip`, `mainsail.zip` et `install_tetris.sh` sont publiés dans les Releases ; le Pi le récupère via les mises à jour de Mainsail.

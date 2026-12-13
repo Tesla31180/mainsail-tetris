@@ -17,11 +17,8 @@
 
 <script lang="ts">
 import { Component, Prop, Vue } from 'vue-property-decorator'
-import { TetrisTool } from '@/components/tetris/buffer'
+import { SERVO_ANGLES, TetrisTool } from '@/components/tetris/buffer'
 import { formatNumber, ORANGE, YELLOW } from '@/components/tetris/helpers'
-
-/** Servo angles of the two tools on this printer (T0 / T1 macros) */
-const SERVO_ANGLES: Record<string, string> = { T0: 'servo 175°', T1: 'servo 5°' }
 
 /** State of one tool (T0 / T1): active or not, buffer mode, and the remaining grams once published */
 @Component
@@ -54,7 +51,7 @@ export default class TetrisToolCard extends Vue {
     }
 
     get word(): string {
-        if (!this.bufferFound) return '—'
+        if (!this.tool.known && !this.bufferFound) return '—'
         if (this.tool.jam) return 'BOURRAGE'
         if (this.tool.active) return 'ACTIF'
         if (this.tool.filament === false) return 'VIDE'
@@ -71,12 +68,15 @@ export default class TetrisToolCard extends Vue {
     }
 
     get sub(): string {
-        if (!this.bufferFound) return 'buffer non détecté'
+        if (!this.tool.known && !this.bufferFound) return 'outil actif inconnu'
+        if (!this.bufferFound) return this.tool.active ? `servo ${SERVO_ANGLES[this.tool.tool]}°` : 'en attente'
         if (this.tool.jam) return `bourrage ${this.tool.jam.toLowerCase()}`
 
         const mode = this.tool.mode ? this.tool.mode.toLowerCase() : null
         if (this.tool.active)
-            return [SERVO_ANGLES[this.tool.tool], mode ? `buffer ${mode}` : null].filter(Boolean).join(' · ')
+            return [`servo ${SERVO_ANGLES[this.tool.tool]}°`, mode ? `buffer ${mode}` : null]
+                .filter(Boolean)
+                .join(' · ')
         if (this.tool.filament === false) return 'pas de filament'
 
         return ['en attente', mode === 'hold' || mode === 'retract' || mode === null ? 'rétracté' : mode].join(' · ')
