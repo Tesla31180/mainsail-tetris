@@ -85,7 +85,7 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
 
 ## Installation sur le Pi
 
-Le guide pas à pas est le PDF « Installer Tetris ». En résumé, en SSH sur le Pi :
+Le guide pas à pas est le PDF `tetris/install/Installer Tetris.pdf` (source : `tetris/install/guide/`). En résumé, en SSH sur le Pi :
 
 ```bash
 curl -fsSL -o install_tetris.sh https://github.com/Tesla31180/mainsail-tetris/releases/latest/download/install_tetris.sh
