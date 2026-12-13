@@ -8,7 +8,8 @@ import type { PluginOption } from 'vite'
  */
 
 export default function buildReleaseInfo(): PluginOption {
-    const version = pkg.version
+    // Tetris : la version publiée est fournie par le workflow « Tetris — publier une version »
+    const version = process.env.TETRIS_VERSION || pkg.version
 
     return {
         name: 'build-release_info',
@@ -20,8 +21,8 @@ export default function buildReleaseInfo(): PluginOption {
                 )
                 await releaseInfoFile.writeFile(
                     JSON.stringify({
-                        project_name: 'mainsail',
-                        project_owner: 'mainsail-crew',
+                        project_name: 'mainsail-tetris',
+                        project_owner: 'Tesla31180',
                         version: `v${version}`,
                     })
                 )

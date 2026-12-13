@@ -1,0 +1,51 @@
+name: Tetris — publier une version
+
+run-name: Tetris v${{ github.event.inputs.version }}
+
+# Lancement à la main depuis l'onglet Actions : on donne un numéro (ex. 2.19.0-tetris.1),
+# GitHub assemble l'interface et publie mainsail.zip dans une « Release ».
+# Le Raspberry Pi la récupère ensuite via les mises à jour de Mainsail (Moonraker, type web).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        type: string
+        description: Numéro de version (ex. 2.19.0-tetris.1)
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Assembler et publier
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Installer Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Installer les dépendances
+        run: npm ci
+
+      - name: Assembler l'interface
+        env:
+          TETRIS_VERSION: v${{ github.event.inputs.version }}
+        run: npm run build
+
+      - name: Vérifier l'identité de la version
+        run: cat ./dist/release_info.json
+
+      - name: Publier la version
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Tetris v${{ github.event.inputs.version }}
+          tag_name: v${{ github.event.inputs.version }}
+          target_commitish: ${{ github.sha }}
+          files: ./dist/mainsail.zip
+          body: Version ${{ github.event.inputs.version }} de l'interface Tetris (basée sur Mainsail).
