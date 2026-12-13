@@ -43,11 +43,42 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
 
 ## Étapes
 
-1. Accueil, dock et panneaux branchés sur l'imprimante.
+1. ✅ Accueil, dock et panneaux branchés sur l'imprimante (13/12/2026).
 2. Toutes les rubriques et réglages.
 3. Rubriques détachables + mémorisation de la disposition.
 4. Script d'installation (`install_tetris.sh`, Mainsail d'origine gardé sur le port 8080, retour arrière)
    et PDF détaillé pour débutant.
+
+## Où est le code (étape 1)
+
+- `src/pages/Tetris.vue` : la page, sur `/`. Le tableau de bord Mainsail d'origine est sur `/dashboard`, toutes les
+  autres pages Mainsail sont inchangées (lien « Tetris » en tête du menu de gauche pour revenir).
+- `src/App.vue` : les routes marquées `tetris: true` s'affichent en plein écran, sans la barre latérale ni la barre du
+  haut de Mainsail (les fenêtres globales — éditeur, mises à jour, palpage manuel, macros prompt — restent actives).
+- `src/components/tetris/` : fond, en-tête, orbite, cartes, dock, panneau ; `views/` : le contenu de chaque sous-menu ;
+  `rubriques.ts` : la liste du dock et des sous-menus ; `buffer.ts` : lecture de T0 / T1 ; `helpers.ts` : couleurs,
+  dégradé, garde-fous.
+- `src/components/mixins/tetris.ts` : accès imprimante, existence des commandes, garde-fou pendant l'impression.
+- Polices embarquées (paquets `@fontsource`) : pas besoin d'internet sur le Pi.
+- Les textes de Tetris sont écrits directement en français (interface personnelle, pas de traduction).
+
+### Règles de fonctionnement
+
+- Un bouton dont la commande n'existe pas dans la config Klipper est masqué (avec la liste des commandes absentes).
+- Pendant une impression, les commandes de `PRINT_GUARD` (`helpers.ts`) sont grisées et refusées par la console de
+  Tetris. En plus de la liste validée : `T0` / `T1` / `TOOL_T*`, `RP2040_LOAD` / `UNLOAD`, `SAVE_CONFIG`.
+- Redémarrages, flash, annulation, extinction du Pi : deuxième clic de confirmation (4 s).
+- Curseurs : une seule commande envoyée au relâchement (ou à chaque − / +).
+- Courbes « Depuis le début » : limitées par `[data_store] temperature_store_size` de Moonraker (1200 s par
+  défaut). À augmenter à l'étape 4 (par ex. 43200 = 12 h).
+- T0 / T1 : les noms exacts des champs de `rp2040_buffer` et de `_FT_STATE` ne sont pas encore connus ; `buffer.ts`
+  essaie plusieurs noms (`active_tool`, `t0.mode`, `t0_mode`…). Tous les champs publiés sont listés tels quels dans
+  Outils & filament › Buffer. Le poids restant ne s'affiche que s'il vient de `rp2040_buffer` (pas du tracker).
+
+### Tester sans imprimante
+
+`tetris/outils/faux-moonraker.mjs` (Node + `ws`) sert `dist/` et répond aux appels de Mainsail ; scénarios
+`printing`, `paused`, `idle`, `shutdown`. `tetris/outils/captures.py` prend des captures avec Playwright.
 
 ## Publier une version
 

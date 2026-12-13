@@ -1,13 +1,16 @@
 <template>
     <v-app :style="cssVars">
         <template v-if="socketIsConnected && guiIsReady">
-            <the-sidebar />
-            <the-topbar />
-            <v-main id="content" :style="mainStyle">
-                <v-container id="page-container" fluid :class="containerClasses">
-                    <router-view />
-                </v-container>
-            </v-main>
+            <router-view v-if="isTetrisLayout" />
+            <template v-else>
+                <the-sidebar />
+                <the-topbar />
+                <v-main id="content" :style="mainStyle">
+                    <v-container id="page-container" fluid :class="containerClasses">
+                        <router-view />
+                    </v-container>
+                </v-main>
+            </template>
             <the-service-worker />
             <the-update-dialog />
             <the-editor />
@@ -164,6 +167,14 @@ export default class App extends Mixins(BaseMixin, ThemeMixin) {
 
     get print_percent(): number {
         return Math.floor(this.$store.getters['printer/printPercent'] * 100)
+    }
+
+    /** Tetris pages use their own full-screen layout, without the Mainsail sidebar and top bar */
+    get isTetrisLayout(): boolean {
+        const currentRouteOptions = this.$router.options.routes?.find((route) => route.name === this.$route.name) as
+            AppRoute | undefined
+
+        return currentRouteOptions?.tetris ?? false
     }
 
     get containerClasses() {

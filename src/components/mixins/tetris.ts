@@ -1,0 +1,81 @@
+import Component from 'vue-class-component'
+import { Mixins } from 'vue-property-decorator'
+import BaseMixin from '@/components/mixins/base'
+import { commandName, humanize, PRINT_GUARD } from '@/components/tetris/helpers'
+import { BufferSources, isPlainObject, PlainObject } from '@/components/tetris/buffer'
+
+/** Common logic of the Tetris components: printer access, command existence and the print guard */
+@Component
+export default class TetrisMixin extends Mixins(BaseMixin) {
+    get gcodeCommands(): Record<string, unknown> {
+        return (this.$store.state.printer.gcode?.commands ?? {}) as Record<string, unknown>
+    }
+
+    get isPaused(): boolean {
+        return this.printer_state === 'paused'
+    }
+
+    get bufferSources(): BufferSources {
+        return {
+            buffer: this.printerObject('rp2040_buffer'),
+            tracker: this.printerObject('gcode_macro _FT_STATE'),
+            saved: this.printerObject('save_variables').variables as PlainObject,
+        }
+    }
+
+    /** Temperature sensors that are not heaters (MCU boards, Raspberry Pi, chamber…) */
+    get boardSensors(): { key: string; label: string; temperature: number }[] {
+        const heaters: string[] = this.$store.state.printer.heaters?.available_heaters ?? []
+        const sensors: string[] = this.$store.state.printer.heaters?.available_sensors ?? []
+
+        return sensors
+            .filter((key) => !heaters.includes(key) && !key.startsWith('temperature_fan'))
+            .filter((key) => !key.slice(key.indexOf(' ') + 1).startsWith('_'))
+            .map((key) => {
+                const temperature = this.printerObject(key).temperature
+                return {
+                    key,
+                    label: humanize(key.slice(key.indexOf(' ') + 1)),
+                    temperature: typeof temperature === 'number' ? temperature : 0,
+                }
+            })
+    }
+
+    printerObject(name: string): PlainObject {
+        const printer = this.$store.state.printer as Record<string, unknown>
+        const exact = printer[name]
+        if (isPlainObject(exact)) {
+            if (name === 'save_variables' && !isPlainObject(exact.variables)) return { variables: {} }
+            return exact
+        }
+
+        const lower = name.toLowerCase()
+        const key = Object.keys(printer).find((k) => k.toLowerCase() === lower)
+        const value = key ? printer[key] : null
+        if (isPlainObject(value)) return value
+
+        return name === 'save_variables' ? { variables: {} } : {}
+    }
+
+    /** true when the command exists in Klipper (built-in command or macro) */
+    hasCommand(script: string): boolean {
+        return commandName(script) in this.gcodeCommands
+    }
+
+    /** true when the command is refused because a print is running */
+    isGuarded(script: string): boolean {
+        return this.printerIsPrinting && PRINT_GUARD.test(commandName(script))
+    }
+
+    async sendGcode(script: string): Promise<void> {
+        if (this.isGuarded(script)) {
+            await this.$store.dispatch('server/addEvent', {
+                message: `!! ${commandName(script)} refusé — impression en cours`,
+                type: 'error',
+            })
+            return
+        }
+
+        await this.$store.dispatch('printer/sendGcode', script)
+    }
+}

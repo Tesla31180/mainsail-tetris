@@ -1,0 +1,656 @@
+// Fake Moonraker for visual checks of Tetris: serves dist/ and answers the JSON-RPC calls of Mainsail.
+// Usage (depuis la racine du dépôt, après npm run build) :
+//   node tetris/outils/faux-moonraker.mjs dist 8090 printing|paused|idle|shutdown
+import http from 'node:http'
+import fs from 'node:fs'
+import path from 'node:path'
+import { createRequire } from 'node:module'
+
+const require = createRequire(import.meta.url)
+const { WebSocketServer } = require('ws')
+
+const DIST = path.resolve(process.argv[2] ?? 'dist')
+const PORT = Number(process.argv[3] ?? 8090)
+const SCENARIO = process.argv[4] ?? 'printing'
+
+const MESH = [
+    [-0.271611, -0.169763, -0.105414, -0.035125, 0.029712, 0.059623, 0.049604, 0.007919, -0.067934, -0.144619],
+    [-0.212428, -0.123079, -0.059564, -0.014275, 0.040562, 0.05464, 0.042954, 0.009602, -0.06625, -0.162102],
+    [-0.205744, -0.113895, -0.06288, -0.024258, 0.033079, 0.034657, 0.027138, -0.007881, -0.081233, -0.193751],
+    [-0.196562, -0.105546, -0.051198, -0.023409, 0.015595, 0.026339, 0.012154, -0.020365, -0.101217, -0.234569],
+    [-0.211288, -0.120272, -0.07259, -0.037301, -0.001631, 0.002447, -0.006739, -0.038424, -0.121776, -0.252628],
+    [-0.205167, -0.112485, -0.071469, -0.037014, -0.001344, -0.004766, -0.023951, -0.060637, -0.149822, -0.286508],
+    [-0.196256, -0.111908, -0.071726, -0.043103, -0.007433, -0.005856, -0.028374, -0.064226, -0.155078, -0.295097],
+    [-0.179507, -0.106825, -0.070809, -0.043854, -0.01485, -0.021606, -0.038291, -0.074143, -0.167495, -0.306681],
+    [-0.176974, -0.107625, -0.077443, -0.055488, -0.028151, -0.027406, -0.051592, -0.087444, -0.179963, -0.309981],
+    [-0.164441, -0.089259, -0.066577, -0.049622, -0.034785, -0.04404, -0.067392, -0.116578, -0.21493, -0.340782],
+]
+
+const printing = SCENARIO === 'printing' || SCENARIO === 'paused'
+const FILE = 'Aile x 10_PLANATURAL_4h3m.gcode'
+
+const macros = [
+    'START_PRINT',
+    'END_PRINT',
+    'PAUSE',
+    'RESUME',
+    'CANCEL_PRINT',
+    'T0',
+    'T1',
+    'TOOL_T0',
+    'TOOL_T1',
+    'UNLOAD_FILAMENT1',
+    'UNLOAD_FILAMENT2',
+    'CLEAN_NOZZLE',
+    'NETTOYAGE_X',
+    'NETTOYAGE_Y',
+    'NETTOYAGE_Z',
+    'MCU_VERSIONS',
+    'FLASH_SKR',
+    'FLASH_XIAO',
+    'SET_PAUSE_AT_LAYER',
+    'SET_PAUSE_NEXT_LAYER',
+    'SET_PRINT_STATS_INFO',
+    '_NETTOYAGE_CONFIG',
+    '_FT_STATE',
+    'SET_SPOOL',
+    'SPOOL_STATUS',
+]
+const builtins = [
+    'G28',
+    'G1',
+    'M104',
+    'M140',
+    'M106',
+    'M220',
+    'M221',
+    'M114',
+    'HELP',
+    'RESTART',
+    'FIRMWARE_RESTART',
+    'SAVE_CONFIG',
+    'BED_MESH_CALIBRATE',
+    'BED_MESH_PROFILE',
+    'PROBE',
+    'PROBE_ACCURACY',
+    'PROBE_CALIBRATE',
+    'QUERY_ENDSTOPS',
+    'SET_GCODE_OFFSET',
+    'Z_OFFSET_APPLY_PROBE',
+    'SET_HEATER_TEMPERATURE',
+    'TURN_OFF_HEATERS',
+    'RP2040_STATUS',
+    'RP2040_MODE',
+    'RP2040_RESET',
+    'RP2040_LOAD',
+]
+const commands = Object.fromEntries([...macros, ...builtins].map((name) => [name, { help: `Aide de ${name}` }]))
+
+const settings = {
+    printer: { kinematics: 'cartesian', max_velocity: 210, max_accel: 2700 },
+    extruder: { max_temp: 280, min_extrude_temp: 170, nozzle_diameter: 0.4, filament_diameter: 1.75 },
+    heater_bed: { max_temp: 110 },
+    stepper_z: { endstop_pin: 'probe:z_virtual_endstop' },
+    bed_mesh: {},
+    virtual_sdcard: {},
+    pause_resume: {},
+    display_status: {},
+    'temperature_sensor raspberry_pi': { sensor_type: 'temperature_host' },
+    'temperature_sensor skr': { sensor_type: 'temperature_mcu', sensor_mcu: 'mcu' },
+    ...Object.fromEntries(macros.map((name) => [`gcode_macro ${name.toLowerCase()}`, { gcode: '' }])),
+}
+
+const status = {
+    webhooks: { state: SCENARIO === 'shutdown' ? 'shutdown' : 'ready', state_message: 'Printer is ready' },
+    configfile: {
+        config: Object.fromEntries(Object.keys(settings).map((k) => [k, {}])),
+        settings,
+        save_config_pending: SCENARIO === 'idle',
+    },
+    gcode: { commands },
+    print_stats: {
+        state: SCENARIO === 'paused' ? 'paused' : printing ? 'printing' : SCENARIO === 'idle' ? 'complete' : 'standby',
+        filename: FILE,
+        print_duration: 5580,
+        total_duration: 5760,
+        filament_used: 12000,
+        info: { current_layer: 308, total_layer: 833 },
+        message: '',
+    },
+    virtual_sdcard: {
+        progress: printing ? 0.37 : 1,
+        file_position: printing ? 333063 : 0,
+        is_active: printing,
+        file_path: FILE,
+    },
+    display_status: { progress: printing ? 0.37 : 0, message: '' },
+    idle_timeout: { state: printing ? 'Printing' : 'Idle', printing_time: 5580 },
+    pause_resume: { is_paused: SCENARIO === 'paused' },
+    extruder: {
+        temperature: printing ? 214.6 : 31.2,
+        target: printing ? 215 : 0,
+        power: 0.4,
+        can_extrude: true,
+        pressure_advance: 0.058,
+    },
+    heater_bed: { temperature: printing ? 60.1 : 38.4, target: printing ? 60 : 0, power: 0.3 },
+    fan: { speed: printing ? 0.8 : 0, rpm: null },
+    gcode_move: {
+        speed_factor: 1,
+        extrude_factor: 1,
+        homing_origin: [0, 0, 0.01, 0],
+        gcode_position: [200, 180, 74.2, 0],
+        position: [200, 180, 74.2, 0],
+        absolute_coordinates: true,
+    },
+    toolhead: {
+        homed_axes: 'xyz',
+        axis_maximum: [433.5, 360.5, 325.1, 0],
+        axis_minimum: [0, 0, -1, 0],
+        extruder: 'extruder',
+        position: [200, 180, 74.2, 0],
+        max_velocity: 210,
+        max_accel: 2700,
+    },
+    heaters: {
+        available_heaters: ['extruder', 'heater_bed'],
+        available_sensors: ['extruder', 'heater_bed', 'temperature_sensor raspberry_pi', 'temperature_sensor skr'],
+        available_monitors: [],
+    },
+    'temperature_sensor raspberry_pi': { temperature: 44.2, measured_min_temp: 30, measured_max_temp: 50 },
+    'temperature_sensor skr': { temperature: 38.1, measured_min_temp: 25, measured_max_temp: 41 },
+    mcu: {
+        mcu_version: 'v0.14.0-17-g9ef7a5b01',
+        mcu_constants: { MCU: 'lpc1768' },
+        last_stats: { mcu_task_avg: 0.00002, mcu_task_stddev: 0.00001, freq: 100000000, mcu_awake: 0.01 },
+    },
+    bed_mesh: {
+        profile_name: 'default',
+        mesh_min: [10, 10],
+        mesh_max: [390, 355],
+        probed_matrix: MESH,
+        mesh_matrix: MESH,
+        profiles: { default: { points: MESH, mesh_params: {} }, chaud_80: { points: MESH, mesh_params: {} } },
+    },
+    rp2040_buffer: {
+        active_tool: 'T0',
+        locked: printing,
+        synced: true,
+        fw_version: '2.1',
+        t0: { mode: 'FEED', filament: true, jam: 'NONE' },
+        t1: { mode: 'HOLD', filament: true, jam: 'NONE' },
+    },
+    'gcode_macro _FT_STATE': {
+        active_slot: 'T0',
+        t0_material: 'PLA Natural',
+        t0_color: 'naturel',
+        t1_material: 'PLA Noir',
+        t1_color: 'noir',
+        t0_remaining_g: 612,
+        t1_remaining_g: 840,
+    },
+    'gcode_macro _NETTOYAGE_CONFIG': {
+        passes: 5,
+        x_min: 5,
+        x_max: 428,
+        y_max: 355,
+        z_max: 300,
+        speed_xy: 100,
+        speed_z: 12,
+    },
+    'gcode_macro SET_PRINT_STATS_INFO': {
+        pause_at_layer: { enable: false, layer: 0, call: 'PAUSE' },
+        pause_next_layer: { enable: false, call: 'PAUSE' },
+    },
+    save_variables: { variables: { tool_state: 'T0' } },
+    system_stats: { sysload: 0.4, cputime: 100, memavail: 500000 },
+}
+
+const files = [
+    [FILE, 4 * 3600 + 3 * 60, 'PLA'],
+    ['Support moteur Y.gcode', 72 * 60, 'PETG'],
+    ['Test dérive Z.gcode', 20 * 60, 'PLA'],
+    ['Cube 39,5.gcode', 50 * 60, 'PLA'],
+].map(([filename, estimated_time, filament_type], i) => ({
+    filename,
+    estimated_time,
+    filament_type,
+    modified: Date.now() / 1000 - i * 86400,
+    size: 1000000 + i,
+}))
+
+const now = Date.now() / 1000
+function tempSeries() {
+    const n = 1200
+    const series = (fn) => Array.from({ length: n }, (_, i) => Math.round(fn(i) * 10) / 10)
+    return {
+        extruder: {
+            temperatures: series((i) => (printing ? (i < 300 ? 24 + i * 0.6 : 215 + Math.sin(i / 3) * 0.6) : 31)),
+            targets: series((i) => (printing ? (i < 200 ? 0 : 215) : 0)),
+            powers: series(() => 0.4),
+        },
+        heater_bed: {
+            temperatures: series((i) => (printing ? Math.min(60 + Math.sin(i / 5) * 0.3, 22 + i * 0.2) : 38)),
+            targets: series(() => (printing ? 60 : 0)),
+            powers: series(() => 0.3),
+        },
+        'temperature_sensor raspberry_pi': { temperatures: series((i) => 43 + Math.sin(i / 40)) },
+        'temperature_sensor skr': { temperatures: series((i) => 36 + Math.sin(i / 60) * 1.5) },
+    }
+}
+
+const gcodeStore = [
+    ['MCU_VERSIONS : SKR v0.14.0-17 · XIAO 2.1', 'response'],
+    ['SDCARD_PRINT_FILE FILENAME="Aile x 10"', 'command'],
+    ['START_PRINT MATERIAL=PLANATURAL', 'command'],
+    ['// [RP2040] Check filament OK — démarrage autorisé', 'response'],
+    ['// Soak plateau : 5 min (plateau à 45 °C)', 'response'],
+    ['// Matériau : PLANATURAL | PA = 0.058', 'response'],
+    ['BED_MESH_PROFILE LOAD=default', 'command'],
+    ['// G28 · palpage de chauffe 3/3', 'response'],
+    ['// buffer : T0 en FEED', 'response'],
+    ['ok', 'response'],
+].map(([message, type], i) => ({ message, type, time: now - 600 + i * 60 }))
+
+function rpc(method, params) {
+    switch (method) {
+        case 'server.connection.identify':
+            return { connection_id: 1 }
+        case 'server.info':
+            return {
+                klippy_connected: true,
+                klippy_state: SCENARIO === 'shutdown' ? 'shutdown' : 'ready',
+                components: ['history', 'update_manager', 'file_manager', 'database', 'data_store', 'machine'],
+                failed_components: [],
+                registered_directories: ['config', 'gcodes', 'logs'],
+                warnings: [],
+                websocket_count: 1,
+                moonraker_version: 'v0.9.3-12',
+                api_version: [1, 5, 0],
+                api_version_string: '1.5.0',
+            }
+        case 'server.config':
+            return { config: { data_store: { temperature_store_size: 1200 }, server: {} }, orig: {}, files: [] }
+        case 'machine.system_info':
+            return {
+                system_info: {
+                    cpu_info: { cpu_count: 4, model: 'Raspberry Pi 4' },
+                    distribution: { name: 'Debian' },
+                    available_services: ['klipper', 'moonraker'],
+                    service_state: {},
+                    virtualization: {},
+                    python: {},
+                    network: {},
+                    canbus: {},
+                    instance_ids: {},
+                },
+            }
+        case 'machine.proc_stats':
+            return {
+                moonraker_stats: [{ time: now, cpu_usage: 2, memory: 40000, mem_units: 'kB' }],
+                throttled_state: { bits: 0, flags: [] },
+                cpu_temp: 44.1,
+                network: {},
+                system_cpu_usage: { cpu: 2.3 },
+                system_memory: {},
+                system_uptime: 5000,
+                websocket_connections: 1,
+            }
+        case 'server.database.list':
+            return { namespaces: ['mainsail', 'moonraker'] }
+        case 'server.database.get_item':
+            if (params?.namespace === 'mainsail' && !params.key) {
+                return {
+                    namespace: 'mainsail',
+                    key: null,
+                    value: {
+                        general: { language: 'fr', printername: 'Tetris' },
+                        presets: {
+                            presets: {
+                                a: {
+                                    name: 'PLA',
+                                    gcode: '',
+                                    values: {
+                                        extruder: { bool: true, type: 'heater', value: 215 },
+                                        heater_bed: { bool: true, type: 'heater', value: 60 },
+                                    },
+                                },
+                                b: {
+                                    name: 'PETG',
+                                    gcode: '',
+                                    values: {
+                                        extruder: { bool: true, type: 'heater', value: 240 },
+                                        heater_bed: { bool: true, type: 'heater', value: 80 },
+                                    },
+                                },
+                            },
+                            cooldownGcode: 'TURN_OFF_HEATERS',
+                        },
+                    },
+                }
+            }
+            throw { code: -32601, message: 'Namespace not found' }
+        case 'server.files.get_directory': {
+            const p = params?.path ?? ''
+            if (p === 'gcodes')
+                return {
+                    dirs: [],
+                    files: files.map(({ filename, modified, size }) => ({
+                        filename,
+                        modified,
+                        size,
+                        permissions: 'rw',
+                    })),
+                    disk_usage: { total: 1e10, used: 1e9, free: 9e9 },
+                    root_info: { name: 'gcodes', permissions: 'rw' },
+                }
+            if (p === 'config')
+                return {
+                    dirs: [{ dirname: 'macros', modified: now, size: 4096, permissions: 'rw' }],
+                    files: ['printer.cfg', 'moonraker.conf', 'mainsail.cfg'].map((f) => ({
+                        filename: f,
+                        modified: now - 3600,
+                        size: 5000,
+                        permissions: 'rw',
+                    })),
+                    disk_usage: { total: 1e10, used: 1e9, free: 9e9 },
+                    root_info: { name: 'config', permissions: 'rw' },
+                }
+            if (p === 'config/macros')
+                return {
+                    dirs: [],
+                    files: ['impression.cfg', 'outils.cfg', 'entretien.cfg', 'filament_tracker.cfg'].map((f) => ({
+                        filename: f,
+                        modified: now - 7200,
+                        size: 3000,
+                        permissions: 'rw',
+                    })),
+                    disk_usage: { total: 1e10, used: 1e9, free: 9e9 },
+                    root_info: { name: 'config', permissions: 'rw' },
+                }
+            throw { code: 404, message: 'not found' }
+        }
+        case 'server.files.metadata': {
+            const f = files.find((x) => x.filename === params?.filename)
+            if (!f) throw { code: 404, message: 'not found' }
+            return {
+                ...f,
+                layer_height: 0.24,
+                first_layer_height: 0.24,
+                object_height: 200,
+                filament_total: 32000,
+                slicer: 'OrcaSlicer',
+                gcode_start_byte: 100,
+                gcode_end_byte: 900000,
+                thumbnails: [],
+            }
+        }
+        case 'server.gcode_store':
+            return { gcode_store: gcodeStore }
+        case 'server.temperature_store':
+            return tempSeries()
+        case 'server.history.list':
+            return {
+                count: 3,
+                jobs: [
+                    {
+                        job_id: '1',
+                        filename: FILE,
+                        status: printing ? 'in_progress' : 'completed',
+                        start_time: now - 5760,
+                        end_time: null,
+                        print_duration: 5580,
+                        total_duration: 5760,
+                        filament_used: 12000,
+                        exists: true,
+                        metadata: { size: 1000000, modified: files[0].modified },
+                    },
+                    {
+                        job_id: '2',
+                        filename: 'Support moteur Y.gcode',
+                        status: 'completed',
+                        start_time: now - 90000,
+                        end_time: now - 85000,
+                        print_duration: 4300,
+                        total_duration: 4500,
+                        filament_used: 9000,
+                        exists: true,
+                        metadata: {},
+                    },
+                    {
+                        job_id: '3',
+                        filename: 'Test dérive Z.gcode',
+                        status: 'cancelled',
+                        start_time: now - 190000,
+                        end_time: now - 189000,
+                        print_duration: 700,
+                        total_duration: 800,
+                        filament_used: 1000,
+                        exists: true,
+                        metadata: {},
+                    },
+                ],
+            }
+        case 'server.history.totals':
+            return {
+                job_totals: {
+                    total_jobs: 3,
+                    total_time: 10000,
+                    total_print_time: 9000,
+                    total_filament_used: 20000,
+                    longest_job: 5580,
+                    longest_print: 5580,
+                },
+                auxiliary_totals: [],
+            }
+        case 'machine.update.status':
+            return {
+                busy: false,
+                github_rate_limit: 60,
+                github_requests_remaining: 55,
+                github_limit_reset_time: 0,
+                version_info: {
+                    klipper: {
+                        configured_type: 'git_repo',
+                        name: 'klipper',
+                        version: 'v0.14.0-17',
+                        remote_version: 'v0.14.0-21',
+                        full_version_string: 'v0.14.0-17-g9ef7a5b01',
+                        commits_behind: [
+                            { sha: 'abc', author: 'x', date: String(now), subject: 'fix', message: '', tag: null },
+                        ],
+                        is_valid: true,
+                        is_dirty: false,
+                        corrupt: false,
+                        detached: false,
+                        debug_enabled: false,
+                        owner: 'Klipper3d',
+                        repo_name: 'klipper',
+                        branch: 'master',
+                        remote_alias: 'origin',
+                        remote_url: '',
+                        recovery_url: '',
+                        git_messages: [],
+                        anomalies: [],
+                        warnings: [],
+                        info_tags: [],
+                        channel: 'dev',
+                        pristine: true,
+                        current_hash: 'a',
+                        remote_hash: 'b',
+                        is_shallow: false,
+                        rollback_version: '',
+                    },
+                    moonraker: {
+                        configured_type: 'git_repo',
+                        name: 'moonraker',
+                        version: 'v0.9.3-12',
+                        remote_version: 'v0.9.3-12',
+                        full_version_string: 'v0.9.3-12',
+                        commits_behind: [],
+                        is_valid: true,
+                        is_dirty: false,
+                        corrupt: false,
+                        detached: false,
+                        debug_enabled: false,
+                        owner: 'Arksine',
+                        repo_name: 'moonraker',
+                        branch: 'master',
+                        remote_alias: 'origin',
+                        remote_url: '',
+                        recovery_url: '',
+                        git_messages: [],
+                        anomalies: [],
+                        warnings: [],
+                        info_tags: [],
+                        channel: 'dev',
+                        pristine: true,
+                        current_hash: 'a',
+                        remote_hash: 'a',
+                        is_shallow: false,
+                        rollback_version: '',
+                    },
+                    mainsail: {
+                        configured_type: 'web',
+                        name: 'mainsail',
+                        channel: 'stable',
+                        version: 'v2.19.0-tetris.1',
+                        remote_version: 'v2.19.0-tetris.1',
+                        rollback_version: '',
+                        owner: 'Tesla31180',
+                        repo_name: 'mainsail-tetris',
+                        info_tags: [],
+                        warnings: [],
+                        anomalies: [],
+                        is_valid: true,
+                    },
+                    system: { package_count: 0, package_list: [] },
+                },
+            }
+        case 'server.webcams.list':
+            return { webcams: [] }
+        case 'server.announcements.list':
+            return { entries: [], feeds: [] }
+        case 'printer.info':
+            return {
+                state: SCENARIO === 'shutdown' ? 'shutdown' : 'ready',
+                state_message:
+                    SCENARIO === 'shutdown'
+                        ? "MCU 'mcu' shutdown: Timer too close\nThis often indicates a host overload."
+                        : 'Printer is ready',
+                hostname: 'tetris',
+                software_version: 'v0.14.0-17-g9ef7a5b01',
+                cpu_info: 'Raspberry Pi 4',
+                klipper_path: '',
+                python_path: '',
+                log_file: '',
+                config_file: '',
+                app: 'Klipper',
+            }
+        case 'printer.objects.list':
+            return { objects: Object.keys(status) }
+        case 'printer.objects.subscribe':
+        case 'printer.objects.query': {
+            const wanted = params?.objects ?? {}
+            return {
+                eventtime: 1000,
+                status: Object.fromEntries(
+                    Object.keys(wanted)
+                        .filter((k) => k in status)
+                        .map((k) => [k, status[k]])
+                ),
+            }
+        }
+        case 'printer.gcode.script':
+            return 'ok'
+        case 'server.sensors.list':
+            return { sensors: {} }
+        case 'machine.device_power.devices':
+            throw { code: 404, message: 'not found' }
+        default:
+            return {}
+    }
+}
+
+const types = {
+    '.html': 'text/html',
+    '.js': 'text/javascript',
+    '.css': 'text/css',
+    '.json': 'application/json',
+    '.woff2': 'font/woff2',
+    '.svg': 'image/svg+xml',
+    '.png': 'image/png',
+    '.ico': 'image/x-icon',
+    '.webmanifest': 'application/manifest+json',
+}
+const server = http.createServer((req, res) => {
+    const url = decodeURIComponent(req.url.split('?')[0])
+    let file = path.join(DIST, url)
+    if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory())
+        file = path.join(DIST, 'index.html')
+    res.writeHead(200, { 'Content-Type': types[path.extname(file)] ?? 'application/octet-stream' })
+    fs.createReadStream(file).pipe(res)
+})
+
+const wss = new WebSocketServer({ server, path: '/websocket' })
+wss.on('connection', (ws) => {
+    console.log('conn')
+    ws.on('close', (c, r) => {
+        console.log('closed', c, String(r))
+        clearInterval(timer)
+    })
+    let tick = 0
+    const timer = setInterval(() => {
+        tick++
+        ws.send(
+            JSON.stringify({
+                jsonrpc: '2.0',
+                method: 'notify_proc_stat_update',
+                params: [
+                    {
+                        moonraker_stats: { time: Date.now() / 1000, cpu_usage: 2, memory: 40000, mem_units: 'kB' },
+                        cpu_temp: 44 + Math.sin(tick / 10),
+                        network: {},
+                        system_cpu_usage: { cpu: 2.3 },
+                        system_memory: {},
+                        websocket_connections: 1,
+                    },
+                ],
+            })
+        )
+        if (printing)
+            ws.send(
+                JSON.stringify({
+                    jsonrpc: '2.0',
+                    method: 'notify_status_update',
+                    params: [
+                        {
+                            extruder: { temperature: 215 + Math.sin(tick / 3) * 0.6 },
+                            heater_bed: { temperature: 60 + Math.sin(tick / 5) * 0.3 },
+                        },
+                        1000 + tick,
+                    ],
+                })
+            )
+    }, 1000)
+    ws.on('message', (data) => {
+        const msg = JSON.parse(String(data))
+        let reply
+        try {
+            reply = { jsonrpc: '2.0', id: msg.id, result: rpc(msg.method, msg.params) }
+        } catch (error) {
+            reply = { jsonrpc: '2.0', id: msg.id, error }
+        }
+        ws.send(JSON.stringify(reply))
+        if (msg.method === 'printer.gcode.script') {
+            ws.send(
+                JSON.stringify({
+                    jsonrpc: '2.0',
+                    method: 'notify_gcode_response',
+                    params: [`// reçu : ${msg.params.script}`],
+                })
+            )
+        }
+    })
+})
+server.listen(PORT, () => console.log(`mock ${SCENARIO} on ${PORT}`))

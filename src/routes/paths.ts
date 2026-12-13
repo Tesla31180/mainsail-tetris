@@ -4,7 +4,8 @@
  * imported by vite.config.ts to build the service worker navigateFallbackAllowlist.
  */
 export const ROUTE_PATHS = {
-    dashboard: '/',
+    tetris: '/',
+    dashboard: '/dashboard',
     farm: '/allPrinters',
     webcam: '/cam',
     console: '/console',

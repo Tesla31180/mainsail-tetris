@@ -1,3 +1,4 @@
+import Tetris from '../pages/Tetris.vue'
 import Dashboard from '../pages/Dashboard.vue'
 import Webcam from '../pages/Webcam.vue'
 import Farm from '../pages/Farm.vue'
@@ -10,6 +11,7 @@ import { AsyncComponent, Component } from 'vue'
 import { ROUTE_PATHS } from './paths'
 
 import {
+    mdiHomeVariantOutline,
     mdiMonitorDashboard,
     mdiWebcam,
     mdiConsoleLine,
@@ -22,6 +24,17 @@ import {
 } from '@mdi/js'
 
 const routes: AppRoute[] = [
+    {
+        name: 'tetris',
+        title: 'Tetris',
+        path: ROUTE_PATHS.tetris,
+        icon: mdiHomeVariantOutline,
+        component: Tetris,
+        alwaysShow: true,
+        showInNavi: true,
+        position: 5,
+        tetris: true,
+    },
     {
         name: 'dashboard',
         title: 'Dashboard',
@@ -158,4 +171,6 @@ export interface AppRoute {
     position?: number
     fullscreen?: boolean
     noPadding?: boolean
+    /** full-screen Tetris layout, without the Mainsail sidebar and top bar */
+    tetris?: boolean
 }

@@ -387,7 +387,7 @@ export const actions: ActionTree<ServerState, RootState> = {
         commit('addEvent', event)
 
         const isErrorMessage = ['error', 'response'].includes(event.type) && message.startsWith('!! ')
-        const isOnConsolePage = ['/', '/console'].includes(router.currentRoute.path)
+        const isOnConsolePage = ['/dashboard', '/console'].includes(router.currentRoute.path)
         if (isErrorMessage && !isOnConsolePage) Vue.$toast.error(event.formatMessage)
     },
 
