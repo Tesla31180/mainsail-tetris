@@ -119,3 +119,8 @@ Mises à jour ensuite : section `[update_manager mainsail-tetris]` (ajoutée par
 Onglet **Actions** › « Tetris — publier une version » › **Run workflow**, numéro du type `2.19.0-tetris.1` ; ou
 pousser une étiquette `v2.19.0-tetris.N`.
 Les fichiers `mainsail-tetris.zip`, `mainsail.zip` et `install_tetris.sh` sont publiés dans les Releases ; le Pi le récupère via les mises à jour de Mainsail.
+
+`release_info.json` contient `"asset_name": "mainsail-tetris.zip"` : sans ce champ, Moonraker télécharge la première
+pièce jointe de la Release (`install_tetris.sh`, rangée avant par ordre alphabétique), vide le dossier puis échoue
+avec « File is not a zip file » (arrivé le 14/12/2026 en passant de tetris.1 à tetris.2). Le script d'installation
+ajoute aussi ce champ s'il manque.

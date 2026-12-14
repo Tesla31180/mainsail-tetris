@@ -58,6 +58,7 @@ jobs:
         run: |
           cat ./dist/release_info.json
           grep -q '"version":"v${{ steps.version.outputs.version }}"' ./dist/release_info.json
+          grep -q '"asset_name":"mainsail-tetris.zip"' ./dist/release_info.json
           unzip -l ./dist/mainsail.zip | grep -q release_info.json
           cp ./dist/mainsail.zip ./dist/mainsail-tetris.zip
 

@@ -24,6 +24,9 @@ export default function buildReleaseInfo(): PluginOption {
                         project_name: 'mainsail-tetris',
                         project_owner: 'Tesla31180',
                         version: `v${version}`,
+                        // Tetris : sans ce champ, Moonraker télécharge la 1re pièce jointe de la Release
+                        // (install_tetris.sh, rangée avant par ordre alphabétique) au lieu de l'archive
+                        asset_name: 'mainsail-tetris.zip',
                     })
                 )
                 await releaseInfoFile.close()

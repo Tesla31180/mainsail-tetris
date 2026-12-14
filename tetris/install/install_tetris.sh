@@ -173,6 +173,15 @@ installer() {
         stop "L'archive ne contient pas Tetris (index.html ou release_info.json manquant)."
     local version
     version="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "${temp}/tetris/release_info.json")"
+    # Moonraker doit télécharger mainsail-tetris.zip et pas la 1re pièce jointe de la Release (versions ≤ tetris.2)
+    python3 - "${temp}/tetris/release_info.json" <<'PY' || stop "release_info.json illisible."
+import json, sys
+path = sys.argv[1]
+info = json.load(open(path))
+if info.get("asset_name") != "mainsail-tetris.zip":
+    info["asset_name"] = "mainsail-tetris.zip"
+    json.dump(info, open(path, "w"))
+PY
     if [ -d "$TETRIS_DIR" ]; then
         mv "$TETRIS_DIR" "${sauvegarde}/mainsail-tetris_precedent"
     fi
