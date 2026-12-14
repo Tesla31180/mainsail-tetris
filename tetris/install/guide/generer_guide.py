@@ -71,7 +71,13 @@ def esc(text):
     return text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
 
 
+CODE_MAX = 84  # caractères tenant sur une ligne du cadre : au-delà, le copier-coller couperait la commande
+
+
 def code(lines, label=None):
+    for line in lines:
+        if line.startswith('$ ') and len(line) > CODE_MAX:
+            raise ValueError(f'Commande trop longue pour une ligne ({len(line)} car.) : {line}')
     rows = []
     for line in lines:
         txt = esc(line).replace(' ', '&nbsp;')
@@ -223,7 +229,7 @@ table([
     ['3. Lancer le script d’installation', 'Terminal', '2 min'],
     ['4. Ouvrir Tetris', 'Navigateur', '1 min'],
     ['5. Faire le tour de l’interface', 'Navigateur', '—'],
-    ['6. Mettre à jour plus tard', 'Tetris / Mainsail', '—'],
+    ['6. Modifier Tetris : demander, publier, installer', 'Claude, GitHub, Tetris', '10 min'],
     ['7. Revenir à Mainsail d’origine (si besoin)', 'Terminal', '1 min'],
 ], [95 * mm, 55 * mm, 24 * mm])
 H2('Ce qu’il te faut')
@@ -241,7 +247,8 @@ box('info', 'Les commandes à taper sont dans des cadres noirs. Le signe ' + c('
 # ------------------------------------------------------------------------------------------------- 1. publier
 H1('Publier la version sur GitHub', '1')
 P('Le Raspberry Pi télécharge Tetris depuis la page « Releases » du dépôt. Cette page est encore vide : il faut '
-  'demander une première fois à GitHub d’assembler l’interface. À faire <b>une seule fois</b> pour cette version.')
+  'demander une première fois à GitHub d’assembler l’interface. À faire <b>une seule fois</b> pour cette version '
+  '(fait le 13/12/2026 pour 2.19.0-tetris.1 : pour une réinstallation, passe directement à l’étape 2).')
 steps([
     'Ouvre <b>https://github.com/Tesla31180/mainsail-tetris/actions</b> dans le navigateur.',
     'Si un bandeau jaune parle de workflows désactivés sur une copie (« fork »), clique sur le bouton vert '
@@ -281,10 +288,16 @@ box('astuce', 'Pour quitter le Pi à la fin, tape ' + c('exit') + '. Fermer la f
 
 # ------------------------------------------------------------------------------------------------- 3. script
 H1('Lancer l’installation', '3')
-P('Toujours dans le terminal connecté au Pi, colle ces deux commandes, <b>l’une après l’autre</b> (' + k('Entrée') + ' après chacune) :')
-code(['$ curl -fsSL -o install_tetris.sh https://github.com/Tesla31180/mainsail-tetris/releases/latest/download/install_tetris.sh',
+P('Toujours dans le terminal connecté au Pi, colle ces trois commandes, <b>une ligne à la fois</b> (' + k('Entrée')
+  + ' après chacune). Chaque commande tient sur une seule ligne : copie-la en entier, sans retour à la ligne.')
+code(['$ URL=https://github.com/Tesla31180/mainsail-tetris/releases/latest/download',
+      '$ curl -fsSL -o install_tetris.sh $URL/install_tetris.sh',
       '$ bash install_tetris.sh'],
-     label='La première télécharge le script, la seconde le lance (la première ligne est longue : copie-la en entier).')
+     label='La première ligne mémorise l’adresse de téléchargement, la deuxième télécharge le script (aucun message = '
+           'tout va bien), la troisième le lance.')
+box('attention', 'Si tu vois ' + c('curl: (22) The requested URL returned error: 404') + ', la commande a été coupée en deux '
+    'au copier-coller ou la version n’est pas publiée (étape 1). Rien n’est modifié sur le Pi : recommence en copiant '
+    'une ligne à la fois.')
 P('Si le script demande ' + c('[sudo] password for pi:') + ', tape le <b>même mot de passe</b> que pour la connexion '
   '(toujours invisible) puis ' + k('Entrée') + '. Ne lance <b>pas</b> le script avec « sudo » devant : il le refuse.')
 H2('Ce que le script fait, étape par étape')
@@ -363,20 +376,91 @@ box('info', 'Ton buffer ne publie encore aucune donnée (résultat de ta requêt
     'l’outil actif sur le servo. Dès que le module du buffer publiera ses champs (mode, filament, poids…), ils '
     's’afficheront tout seuls dans ' + k('Outils & filament › Buffer') + ', sans rien réinstaller.')
 
-# ------------------------------------------------------------------------------------------------- 6. mises à jour
-H1('Mettre Tetris à jour', '6')
-P('Quand je publie une nouvelle version (étapes 2 et 3 du projet), elle apparaît dans le gestionnaire de mises à jour, '
-  'sous le nom <b>mainsail-tetris</b>, à côté de Klipper, Moonraker et Mainsail.')
+# ------------------------------------------------------------------------------------------------- 6. modifier
+H1('Modifier Tetris : demander, publier, installer', '6')
+P('Une modification de Tetris (une couleur, un bouton en plus, une rubrique des étapes 2 et 3 du projet…) suit '
+  'toujours le même chemin en trois temps. Rien ne change sur l’imprimante tant que tu n’as pas fait le troisième.')
+table([
+    ['Temps', 'Qui', 'Où', 'Résultat'],
+    ['A. Demander', 'Toi, puis Claude', 'Conversation du projet', 'Le code est modifié sur GitHub (branche develop).'],
+    ['B. Publier', 'Toi', 'GitHub › Actions', 'Une nouvelle version (ex. 2.19.0-tetris.2) est prête à télécharger.'],
+    ['C. Installer', 'Toi', 'Tetris / Mainsail', 'Le Pi télécharge la version et le navigateur l’affiche.'],
+], [26 * mm, 30 * mm, 42 * mm, 76 * mm])
+
+H2('A. Demander la modification à Claude')
 steps([
-    'Dans Tetris : ' + k('Machine › Mises à jour') + '. La carte <b>mainsail-tetris</b> indique « à jour » ou la nouvelle version.',
-    'Clique sur le bouton du bas (' + k('Installer les … mise(s) à jour') + ') : il ouvre la page Machine de Mainsail.',
-    'Dans le cadre « Gestionnaire de mise à jour », clique sur ' + k('MISE À JOUR') + ' sur la ligne <b>mainsail-tetris</b>.',
-    'Une fois terminé, ferme la fenêtre de mise à jour : la page se recharge toute seule.',
+    'Ouvre une conversation dans le projet <b>« Plateau, analyse thermique et Klipper »</b> : j’y retrouve le suivi de Tetris '
+    '(dépôt, décisions, étapes).',
+    'Décris <b>où</b> (rubrique › sous-menu, ou « l’accueil », « le dock »…), <b>ce que tu vois</b> et <b>ce que tu veux à la place</b>. '
+    'Exemple : « Chauffe › Températures : ajouter un bouton 215 °C sous la buse ».',
+    'Une <b>capture d’écran</b> aide beaucoup : sous KDE, touche ' + k('Impr. écran') + ' (Spectacle), puis glisse l’image dans '
+    'la conversation.',
+    'Pour un défaut, ajoute ce qui s’affiche dans ' + k('Console') + ' et ce que tu faisais à ce moment-là.',
+    'Je modifie le code, je le teste avec l’imprimante simulée, je l’envoie sur GitHub et je te donne <b>le numéro de la '
+    'version suivante</b> à publier. Je ne peux pas publier moi-même : c’est toi qui lances l’étape B.',
 ])
-image('Machine.jpg', W - 2 * M, 'Machine › Mises à jour dans Tetris (exemple : une mise à jour de Klipper disponible).')
-image('maj.jpg', 110 * mm, 'Le gestionnaire de mises à jour de Mainsail : la ligne mainsail-tetris est ajoutée par l’installation.')
+box('astuce', 'Tu peux regrouper plusieurs demandes dans une même version : demande-les toutes, puis publie une seule fois.')
+
+H2('B. Publier la nouvelle version')
+P('C’est exactement l’étape 1 de ce guide, avec un <b>nouveau numéro</b>.')
+steps([
+    'Ouvre <b>https://github.com/Tesla31180/mainsail-tetris/actions</b>.',
+    'Dans la <b>colonne de gauche</b>, clique sur ' + k('Tetris — publier une version') + ' (si tu restes sur « All workflows », '
+    'le bouton n’apparaît pas).',
+    'À droite, au-dessus de la liste, clique sur ' + k('Run workflow ▾') + '.',
+    'Laisse ' + k('Branch: develop') + '. Dans la case <b>Numéro de version</b>, tape le numéro que je t’ai donné, '
+    'sans « v » devant (exemple : ' + c('2.19.0-tetris.2') + ').',
+    'Clique sur le bouton vert ' + k('Run workflow') + ' en bas du menu, puis recharge la page (' + k('F5') + ').',
+    'Attends la <b>coche verte</b> (3 à 5 minutes) sur la ligne « Tetris v2.19.0-tetris.2 ».',
+])
+H2('La règle des numéros')
+table([
+    ['Numéro', 'Quand'],
+    [c('2.19.0-tetris.1'), 'Première version (déjà publiée le 13/12/2026).'],
+    [c('2.19.0-tetris.2') + ', ' + c('.3') + '…', 'Chaque nouvelle version de Tetris : <b>+1</b> sur le dernier chiffre.'],
+    [c('2.20.0-tetris.1'), 'Seulement si Tetris est remis sur une nouvelle version de Mainsail (je te le dirai).'],
+], [52 * mm, 122 * mm])
+box('attention', '<b>Ne réutilise jamais un numéro déjà publié</b> : GitHub garderait l’ancienne version et le Pi ne verrait rien de '
+    'nouveau. En cas de doute, la liste des versions publiées est sur '
+    '<b>https://github.com/Tesla31180/mainsail-tetris/releases</b> (la plus récente en haut).')
+
+H2('C. Installer la nouvelle version sur l’imprimante')
+P('Pas besoin de terminal : tout se fait dans le navigateur, imprimante <b>au repos</b> (pas d’impression en cours).')
+steps([
+    'Dans Tetris, ouvre ' + k('Machine › Mises à jour') + ', puis clique sur le bouton du bas (' + k('Vérifier / installer')
+    + ' ou ' + k('Installer les … mise(s) à jour') + ') : la page Machine de Mainsail s’ouvre.',
+    'Dans le cadre <b>« Gestionnaire de mise à jour »</b>, clique sur l’icône <b>⟳</b> en haut à droite du cadre. '
+    'C’est indispensable : Moonraker ne vérifie tout seul que très rarement, la nouvelle version n’apparaîtrait pas.',
+    'Sur la ligne <b>mainsail-tetris</b>, le bouton passe à ' + k('MISE À JOUR') + ' et le numéro s’affiche '
+    '(ex. « v2.19.0-tetris.1 &gt; v2.19.0-tetris.2 »). Clique dessus.',
+    'Une fenêtre affiche le déroulement ; à la fin, clique sur ' + k('FERMER') + '. La page se recharge.',
+    'Recharge encore une fois <b>en forçant</b> avec ' + k('Ctrl + Maj + R') + ' et clique sur <b>TETRIS</b> en haut du menu '
+    'de gauche pour revenir à l’accueil.',
+    '<b>Vérifie</b> : ' + k('Machine › Mises à jour') + ' dans Tetris, la carte <b>mainsail-tetris</b> indique le nouveau numéro et « à jour ».',
+])
+image('maj.jpg', 110 * mm, 'Le gestionnaire de mises à jour : l’icône ⟳ en haut à droite cherche les nouvelles versions ; '
+      'mainsail-tetris est la ligne de Tetris.')
+image('Machine.jpg', W - 2 * M, 'Machine › Mises à jour dans Tetris : la carte mainsail-tetris affiche la version installée '
+      '(ici, une mise à jour de Klipper est aussi disponible).')
 box('info', '<b>mainsail</b> met à jour Mainsail d’origine (port 8080/8081) ; <b>mainsail-tetris</b> met à jour Tetris. '
-    'Les deux sont indépendants.')
+    'Les deux sont indépendants : mettre à jour l’un ne touche pas l’autre.')
+
+H2('Si la nouvelle version pose problème')
+table([
+    ['Situation', 'Que faire'],
+    ['Un détail ne va pas', 'Me le décrire (partie A) : je corrige et je te donne le numéro suivant.'],
+    ['Tetris ne s’affiche plus ou est inutilisable',
+     'Mainsail d’origine marche toujours sur <b>http://192.168.1.53:8080</b> (ou 8081) : l’imprimante reste pilotable. '
+     'Envoie-moi ce que tu vois.'],
+    ['Tu veux arrêter Tetris', 'Section 7 : ' + c('bash install_tetris.sh --retour') + '.'],
+    ['Pas de bouton MISE À JOUR après ⟳', 'Vérifier la coche verte et le numéro sur la page Releases, puis refaire ⟳.'],
+], [52 * mm, 122 * mm])
+
+H2('Modifier toi-même (facultatif)')
+P('Le code est public sur GitHub et tu peux le modifier directement dans le navigateur (icône crayon sur un fichier, '
+  'branche <b>develop</b>), puis publier (B) et installer (C). La carte du code est dans ' + c('tetris/README.md') + ' ; '
+  'les textes et la liste du dock sont dans ' + c('src/components/tetris/rubriques.ts') + '. Une erreur de frappe peut '
+  'empêcher l’assemblage (croix rouge à l’étape B) : rien n’est alors installé, et je peux corriger.', small)
 
 # ------------------------------------------------------------------------------------------------- 7. retour
 H1('Revenir à Mainsail d’origine', '7')
