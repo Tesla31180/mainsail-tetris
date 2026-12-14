@@ -23,18 +23,14 @@
             <div v-if="!shownFiles.length" class="empty">{{ emptyText }}</div>
         </div>
         <p v-if="printerIsPrinting" class="note tetris-files__note">Impression en cours : lancement désactivé.</p>
-        <start-print-dialog
-            v-if="activeFile"
-            v-model="showStartPrintDialog"
-            :file="activeFile"
-            :current-path="activePath" />
+        <tetris-start-dialog v-model="showStartPrintDialog" :file="activeFile" />
     </div>
 </template>
 
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
-import StartPrintDialog from '@/components/dialogs/StartPrintDialog.vue'
+import TetrisStartDialog from '@/components/tetris/views/TetrisStartDialog.vue'
 import { FileStateGcodefile } from '@/store/files/types'
 import { formatDuration } from '@/components/tetris/helpers'
 
@@ -42,7 +38,7 @@ const MAX_FILES = 40
 
 /** Fichiers › G-codes: newest files first, a click opens the start dialog of Mainsail */
 @Component({
-    components: { StartPrintDialog },
+    components: { TetrisStartDialog },
 })
 export default class TetrisGcodes extends Mixins(TetrisMixin) {
     search = ''
@@ -70,11 +66,6 @@ export default class TetrisGcodes extends Mixins(TetrisMixin) {
 
     get currentFile(): string {
         return this.$store.state.printer.print_stats?.filename ?? ''
-    }
-
-    get activePath(): string {
-        const path = this.activeFile?.full_filename ?? ''
-        return path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : ''
     }
 
     isCurrent(file: FileStateGcodefile): boolean {

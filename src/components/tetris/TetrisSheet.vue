@@ -1,5 +1,5 @@
 <template>
-    <div class="tetris-sheet">
+    <div class="tetris-sheet" :class="{ 'tetris-sheet--large': large }">
         <div class="tetris-sheet__head">
             <div class="tetris-sheet__titles">
                 <span class="big tetris-sheet__title">{{ rubrique.label }}</span>
@@ -7,6 +7,20 @@
             </div>
             <div class="tetris-sheet__tools">
                 <span v-if="rubrique.tag" class="mono tetris-sheet__tag">{{ rubrique.tag }}</span>
+                <button
+                    class="tetris-sheet__close"
+                    aria-label="Détacher dans le fond"
+                    title="Détacher dans le fond"
+                    @click="$emit('detach')">
+                    ↗
+                </button>
+                <button
+                    class="tetris-sheet__close"
+                    :aria-label="large ? 'Réduire en panneau' : 'Agrandir'"
+                    :title="large ? 'Réduire en panneau' : 'Agrandir'"
+                    @click="$emit('toggle-large')">
+                    {{ large ? '⤡' : '⤢' }}
+                </button>
                 <button class="tetris-sheet__close" aria-label="Fermer le panneau" @click="$emit('close')">×</button>
             </div>
         </div>
@@ -26,25 +40,12 @@
                     </span>
                 </button>
             </nav>
-            <div :key="rubrique.id + '-' + sub.id" class="scroll tetris-sheet__content" :style="{ maxHeight }">
-                <tetris-actions v-if="sub.view === 'actions'" :actions="sub.actions || []" />
-                <tetris-print-controls v-else-if="sub.view === 'print-controls'" />
-                <tetris-z-offset v-else-if="sub.view === 'zoffset'" />
-                <tetris-pause-layer v-else-if="sub.view === 'pause-layer'" />
-                <tetris-heaters v-else-if="sub.view === 'heaters'" />
-                <tetris-presets v-else-if="sub.view === 'presets'" />
-                <tetris-spools v-else-if="sub.view === 'spools'" />
-                <tetris-buffer v-else-if="sub.view === 'buffer'" />
-                <tetris-mesh v-else-if="sub.view === 'mesh'" />
-                <tetris-macro-variables v-else-if="sub.view === 'macro-variables'" :macro="sub.option || ''" />
-                <tetris-gcodes v-else-if="sub.view === 'gcodes'" />
-                <tetris-config-files v-else-if="sub.view === 'config-files'" />
-                <tetris-history v-else-if="sub.view === 'history'" />
-                <tetris-boards v-else-if="sub.view === 'boards'" />
-                <tetris-updates v-else-if="sub.view === 'updates'" />
-                <tetris-system v-else-if="sub.view === 'system'" />
-                <tetris-chart v-else-if="sub.view === 'chart'" :kind="sub.option === 'boards' ? 'boards' : 'main'" />
-                <tetris-console v-else-if="sub.view === 'console'" />
+            <div
+                :key="rubrique.id + '-' + sub.id"
+                class="scroll tetris-sheet__content"
+                :class="{ 'tetris-sheet__content--large': large }"
+                :style="large ? {} : { maxHeight }">
+                <tetris-view :sub="sub" />
             </div>
         </div>
     </div>
@@ -53,52 +54,17 @@
 <script lang="ts">
 import { Component, Prop, Vue } from 'vue-property-decorator'
 import { TetrisRubrique, TetrisSub } from '@/components/tetris/rubriques'
-import TetrisActions from '@/components/tetris/views/TetrisActions.vue'
-import TetrisPrintControls from '@/components/tetris/views/TetrisPrintControls.vue'
-import TetrisZOffset from '@/components/tetris/views/TetrisZOffset.vue'
-import TetrisPauseLayer from '@/components/tetris/views/TetrisPauseLayer.vue'
-import TetrisHeaters from '@/components/tetris/views/TetrisHeaters.vue'
-import TetrisPresets from '@/components/tetris/views/TetrisPresets.vue'
-import TetrisSpools from '@/components/tetris/views/TetrisSpools.vue'
-import TetrisBuffer from '@/components/tetris/views/TetrisBuffer.vue'
-import TetrisMesh from '@/components/tetris/views/TetrisMesh.vue'
-import TetrisMacroVariables from '@/components/tetris/views/TetrisMacroVariables.vue'
-import TetrisGcodes from '@/components/tetris/views/TetrisGcodes.vue'
-import TetrisConfigFiles from '@/components/tetris/views/TetrisConfigFiles.vue'
-import TetrisHistory from '@/components/tetris/views/TetrisHistory.vue'
-import TetrisBoards from '@/components/tetris/views/TetrisBoards.vue'
-import TetrisUpdates from '@/components/tetris/views/TetrisUpdates.vue'
-import TetrisSystem from '@/components/tetris/views/TetrisSystem.vue'
-import TetrisChart from '@/components/tetris/views/TetrisChart.vue'
-import TetrisConsole from '@/components/tetris/views/TetrisConsole.vue'
+import TetrisView from '@/components/tetris/TetrisView.vue'
 
-/** Panel of a dock section: sub-menu on the left, content on the right */
+/** Panel of a dock section: sub-menu on the left, content on the right (large: whole height) */
 @Component({
-    components: {
-        TetrisActions,
-        TetrisPrintControls,
-        TetrisZOffset,
-        TetrisPauseLayer,
-        TetrisHeaters,
-        TetrisPresets,
-        TetrisSpools,
-        TetrisBuffer,
-        TetrisMesh,
-        TetrisMacroVariables,
-        TetrisGcodes,
-        TetrisConfigFiles,
-        TetrisHistory,
-        TetrisBoards,
-        TetrisUpdates,
-        TetrisSystem,
-        TetrisChart,
-        TetrisConsole,
-    },
+    components: { TetrisView },
 })
 export default class TetrisSheet extends Vue {
     @Prop({ type: Object, required: true }) readonly rubrique!: TetrisRubrique
     @Prop({ type: Object, required: true }) readonly sub!: TetrisSub
     @Prop({ type: String, default: '420px' }) readonly maxHeight!: string
+    @Prop({ type: Boolean, default: false }) readonly large!: boolean
 }
 </script>
 
@@ -224,6 +190,23 @@ export default class TetrisSheet extends Vue {
 .tetris-sheet__content {
     padding: 16px 18px;
     min-height: 240px;
+    min-width: 0;
     animation: tetris-fade 0.35s ease both;
+}
+
+.tetris-sheet--large {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+
+.tetris-sheet--large .tetris-sheet__body {
+    flex: 1;
+    min-height: 0;
+}
+
+.tetris-sheet__content--large {
+    height: 100%;
+    overflow: auto;
 }
 </style>

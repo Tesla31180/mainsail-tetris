@@ -1,5 +1,5 @@
 <template>
-    <v-app :style="cssVars">
+    <v-app :style="cssVars" :class="{ 'tetris-skin': isTetrisLayout }">
         <template v-if="socketIsConnected && guiIsReady">
             <router-view v-if="isTetrisLayout" />
             <template v-else>

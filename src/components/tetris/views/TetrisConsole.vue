@@ -1,8 +1,9 @@
 <template>
-    <div>
+    <div :class="{ 'tetris-console': true, 'tetris-console--full': full }">
         <form class="tetris-console__line" @submit.prevent="send">
             <span class="tetris-console__prompt">›</span>
             <input
+                ref="input"
                 v-model="command"
                 class="tetris-console__input"
                 aria-label="Commande G-code"
@@ -20,12 +21,28 @@
                 {{ chip }}
             </button>
         </div>
-        <div class="tetris-console__lines" :style="{ height: height + 'px' }">
+        <div v-if="full" class="t-row tetris-console__filters">
+            <button
+                v-for="option in filters"
+                :key="option.id"
+                :class="{ chip: true, 'chip--on': filter === option.id }"
+                @click="filter = option.id">
+                {{ option.label }}
+            </button>
+            <input
+                v-model="search"
+                class="field tetris-console__search"
+                placeholder="Filtrer le texte"
+                aria-label="Filtrer le texte" />
+            <button :class="{ chip: true, 'chip--on': hideTemps }" @click="hideTemps = !hideTemps">Masquer M105</button>
+            <button class="chip" @click="clear">Vider</button>
+        </div>
+        <div class="tetris-console__lines" :style="{ height: full ? undefined : height + 'px' }">
             <div
                 v-for="(line, index) in lines"
                 :key="line.id"
                 class="tetris-console__entry"
-                :style="{ opacity: Math.max(0.3, 1 - index * 0.05).toFixed(2), color: line.color }">
+                :style="{ opacity: full ? 1 : Math.max(0.3, 1 - index * 0.05).toFixed(2), color: line.color }">
                 <span class="tetris-console__time">{{ line.time }}</span>
                 {{ line.text }}
             </div>
@@ -34,21 +51,55 @@
 </template>
 
 <script lang="ts">
-import { Component, Mixins, Prop } from 'vue-property-decorator'
+import { Component, Mixins, Prop, Ref, Watch } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import { ServerStateEvent } from '@/store/server/types'
 import { formatClock, YELLOW } from '@/components/tetris/helpers'
+import { tetrisBus } from '@/components/tetris/layout'
 
 const MAX_LINES = 40
+const MAX_LINES_FULL = 400
+
+type ConsoleFilter = 'all' | 'command' | 'response' | 'error'
+const TEMP_REPORT = /^(ok\s+)?(B|T\d?):\d/
 const QUICK_COMMANDS = ['M114', 'MCU_VERSIONS', 'QUERY_ENDSTOPS', 'RP2040_STATUS', 'SPOOL_STATUS', 'HELP']
 
 /** Console: G-code input with history, quick commands and the last messages (newest first) */
 @Component
 export default class TetrisConsole extends Mixins(TetrisMixin) {
     @Prop({ type: Number, default: 260 }) readonly height!: number
+    @Prop({ type: Boolean, default: false }) readonly full!: boolean
+    @Ref('input') readonly input!: HTMLInputElement
 
     command = ''
     historyIndex = -1
+    filter: ConsoleFilter = 'all'
+    search = ''
+    hideTemps = true
+
+    filters: { id: ConsoleFilter; label: string }[] = [
+        { id: 'all', label: 'Tout' },
+        { id: 'command', label: 'Commandes' },
+        { id: 'response', label: 'Réponses' },
+        { id: 'error', label: 'Erreurs' },
+    ]
+
+    get draft(): string {
+        return tetrisBus.consoleDraft
+    }
+
+    @Watch('draft', { immediate: true })
+    onDraft(value: string): void {
+        if (!value) return
+
+        this.command = value
+        tetrisBus.consoleDraft = ''
+        this.$nextTick(() => this.input?.focus())
+    }
+
+    async clear(): Promise<void> {
+        await this.$store.dispatch('gui/console/clear')
+    }
 
     get chips(): string[] {
         return QUICK_COMMANDS.filter((name) => this.hasCommand(name))
@@ -59,10 +110,23 @@ export default class TetrisConsole extends Mixins(TetrisMixin) {
     }
 
     get lines(): { id: string; time: string; text: string; color: string }[] {
-        const events: ServerStateEvent[] = this.$store.getters['server/getConsoleEvents'](true, MAX_LINES)
+        const events: ServerStateEvent[] = this.$store.getters['server/getConsoleEvents'](
+            true,
+            this.full ? MAX_LINES_FULL : MAX_LINES
+        )
+        const search = this.full ? this.search.trim().toLowerCase() : ''
 
         return events
             .filter((event) => event.id !== 'console-help')
+            .filter((event) => {
+                if (!this.full) return true
+                const isError = event.type === 'error' || event.message.startsWith('!!')
+                if (this.hideTemps && TEMP_REPORT.test(event.message)) return false
+                if (this.filter === 'command' && event.type !== 'command') return false
+                if (this.filter === 'response' && (event.type === 'command' || isError)) return false
+                if (this.filter === 'error' && !isError) return false
+                return !search || event.message.toLowerCase().includes(search)
+            })
             .map((event) => {
                 const isError = event.type === 'error' || event.message.startsWith('!!')
                 return {
@@ -105,6 +169,32 @@ export default class TetrisConsole extends Mixins(TetrisMixin) {
 </script>
 
 <style scoped>
+.tetris-console--full {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+}
+
+.tetris-console__filters {
+    margin-top: 12px;
+}
+
+.tetris-console__filters .tetris-console__search {
+    flex: 1;
+    min-width: 140px;
+    height: 32px;
+}
+
+.tetris-console--full .tetris-console__lines {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
+    padding-right: 4px;
+}
+
 .tetris-console__line {
     display: flex;
     align-items: center;

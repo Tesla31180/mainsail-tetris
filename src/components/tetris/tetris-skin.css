@@ -1,0 +1,305 @@
+/*
+ * Tetris skin: dresses the Mainsail / Vuetify components that stay in use on the Tetris page
+ * (editor, update dialog, G-code viewer, webcams, upload snackbars, macro prompts, probe dialogs…).
+ * Everything is scoped under .tetris-skin, a class set on <v-app> only while a Tetris route is shown,
+ * so the classic Mainsail pages keep their own look.
+ */
+
+.tetris-skin {
+    --ts-yellow: #d4ff00;
+    --ts-white: #f0eee3;
+    --ts-soft: #c9c7b8;
+    --ts-muted: #9c9b8c;
+    --ts-ink: #0e0f0a;
+    --ts-panel: #15170f;
+    --ts-panel-2: #1c1e15;
+    --ts-line: rgba(240, 238, 227, 0.1);
+    --ts-font-text: 'Urbanist Variable', sans-serif;
+    --ts-font-mono: 'JetBrains Mono Variable', monospace;
+    --ts-font-title: 'Big Shoulders Display', sans-serif;
+}
+
+/* Base: background of the application under the Tetris page */
+.tetris-skin.theme--dark.v-application,
+.tetris-skin.v-application {
+    background: #07080a;
+    font-family: var(--ts-font-text);
+}
+
+/* Colour of the Mainsail primary theme colour → acid yellow */
+.tetris-skin .primary:not(.v-progress-linear__background):not(.v-progress-linear__determinate) {
+    background-color: var(--ts-yellow) !important;
+    border-color: var(--ts-yellow) !important;
+}
+
+.tetris-skin .primary--text {
+    color: var(--ts-yellow) !important;
+    caret-color: var(--ts-yellow) !important;
+}
+
+.tetris-skin .v-progress-linear__determinate.primary,
+.tetris-skin .v-progress-linear__background.primary {
+    background-color: var(--ts-yellow) !important;
+    border-color: var(--ts-yellow) !important;
+}
+
+.tetris-skin .v-btn.primary,
+.tetris-skin .v-btn.primary .v-icon {
+    color: var(--ts-ink) !important;
+}
+
+/* Overlays */
+.tetris-skin .v-overlay__scrim {
+    background-color: #050604 !important;
+}
+
+.tetris-skin .v-overlay--active .v-overlay__scrim {
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+}
+
+/* Dialogs and the Mainsail panel card */
+.tetris-skin .v-dialog {
+    border-radius: 22px;
+    box-shadow:
+        0 30px 80px rgba(0, 0, 0, 0.6),
+        0 0 0 1px var(--ts-line);
+}
+
+.tetris-skin .v-dialog--fullscreen {
+    border-radius: 0;
+}
+
+.tetris-skin .v-dialog > .v-card,
+.tetris-skin .v-dialog .panel.v-card,
+.tetris-skin .v-menu__content .v-card,
+.tetris-skin .v-sheet.v-card {
+    background: linear-gradient(180deg, var(--ts-panel-2) 0%, var(--ts-panel) 100%) !important;
+    color: var(--ts-white);
+    border-radius: 22px;
+}
+
+.tetris-skin .v-dialog--fullscreen > .v-card,
+.tetris-skin .v-dialog--fullscreen .panel.v-card {
+    border-radius: 0;
+}
+
+.tetris-skin .v-toolbar.panel-toolbar,
+.tetris-skin .v-dialog .v-toolbar {
+    background: transparent !important;
+    border-bottom: 1px solid var(--ts-line);
+    box-shadow: none !important;
+}
+
+.tetris-skin .v-toolbar__title,
+.tetris-skin .v-card__title {
+    font-family: var(--ts-font-title);
+    font-weight: 800;
+    font-size: 22px !important;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--ts-white);
+}
+
+.tetris-skin .v-toolbar__title .v-icon {
+    color: var(--ts-yellow) !important;
+}
+
+.tetris-skin .v-card__subtitle,
+.tetris-skin .v-card__text {
+    color: var(--ts-soft) !important;
+    font-family: var(--ts-font-text);
+}
+
+/* Buttons */
+.tetris-skin .v-btn {
+    font-family: var(--ts-font-text);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    text-transform: none;
+}
+
+.tetris-skin .v-btn:not(.v-btn--icon):not(.v-btn--fab):not(.v-btn--tile) {
+    border-radius: 999px;
+}
+
+.tetris-skin .v-btn.v-btn--text:not(.primary--text):not(.error--text) {
+    color: var(--ts-soft);
+}
+
+.tetris-skin .v-btn--outlined {
+    border-color: rgba(240, 238, 227, 0.22);
+}
+
+.tetris-skin .v-btn--icon .v-icon {
+    color: var(--ts-soft);
+}
+
+/* Inputs */
+.tetris-skin .v-input input,
+.tetris-skin .v-input textarea,
+.tetris-skin .v-select__selection {
+    color: var(--ts-white) !important;
+    font-family: var(--ts-font-text);
+}
+
+.tetris-skin .v-text-field--outlined fieldset {
+    border-color: rgba(240, 238, 227, 0.18);
+    border-radius: 14px;
+}
+
+.tetris-skin .v-text-field--outlined.v-input--is-focused fieldset {
+    border-color: var(--ts-yellow);
+}
+
+.tetris-skin .v-label {
+    color: var(--ts-muted) !important;
+}
+
+.tetris-skin .v-input--is-focused .v-label {
+    color: var(--ts-yellow) !important;
+}
+
+.tetris-skin .v-input--switch .v-input--selection-controls__ripple,
+.tetris-skin .v-input--checkbox .v-input--selection-controls__ripple {
+    color: var(--ts-yellow) !important;
+}
+
+.tetris-skin .v-input--switch.v-input--is-label-active .v-input--switch__track,
+.tetris-skin .v-input--switch.v-input--is-label-active .v-input--switch__thumb {
+    color: var(--ts-yellow) !important;
+}
+
+/* Lists, menus and tables inside dialogs */
+.tetris-skin .v-menu__content {
+    border-radius: 16px;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+}
+
+.tetris-skin .v-list {
+    background: var(--ts-panel) !important;
+}
+
+.tetris-skin .v-list-item--active,
+.tetris-skin .v-list-item--active .v-list-item__title {
+    color: var(--ts-yellow) !important;
+}
+
+.tetris-skin .v-data-table {
+    background: transparent !important;
+}
+
+.tetris-skin .v-data-table th {
+    font-family: var(--ts-font-mono);
+    font-size: 10px !important;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--ts-muted) !important;
+}
+
+.tetris-skin .v-divider {
+    border-color: var(--ts-line) !important;
+}
+
+/* Snackbars (uploads, editor transfers, timelapse rendering) */
+.tetris-skin .v-snack__wrapper {
+    background: rgba(21, 23, 15, 0.96) !important;
+    color: var(--ts-white) !important;
+    border-radius: 18px !important;
+    box-shadow:
+        0 18px 50px rgba(0, 0, 0, 0.55),
+        0 0 0 1px var(--ts-line) !important;
+    font-family: var(--ts-font-text);
+}
+
+.tetris-skin .v-snack__content strong,
+.tetris-skin .v-snack__content b {
+    color: var(--ts-yellow);
+}
+
+/* Alerts */
+.tetris-skin .v-alert {
+    border-radius: 14px;
+    font-family: var(--ts-font-text);
+}
+
+/* Editor (TheEditor + CodeMirror) */
+.tetris-skin .editor-dialog .codemirror,
+.tetris-skin .editor-dialog .cm-editor,
+.tetris-skin .editor-dialog .cm-gutters {
+    background: #0b0c08 !important;
+}
+
+.tetris-skin .editor-dialog .cm-editor {
+    font-family: var(--ts-font-mono);
+    font-size: 13px;
+}
+
+.tetris-skin .editor-dialog .cm-gutters {
+    border-right: 1px solid var(--ts-line) !important;
+    color: #5b5a4c !important;
+}
+
+.tetris-skin .editor-dialog .cm-activeLine,
+.tetris-skin .editor-dialog .cm-activeLineGutter {
+    background: rgba(212, 255, 0, 0.05) !important;
+}
+
+.tetris-skin .editor-dialog .cm-cursor {
+    border-left-color: var(--ts-yellow) !important;
+}
+
+.tetris-skin .editor-dialog .cm-selectionBackground,
+.tetris-skin .editor-dialog .cm-focused .cm-selectionBackground {
+    background: rgba(212, 255, 0, 0.18) !important;
+}
+
+.tetris-skin .editor-dialog .structure-sidebar {
+    background: var(--ts-panel);
+    border-left: 1px solid var(--ts-line);
+}
+
+/* Scrollbars inside skinned components */
+.tetris-skin ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+.tetris-skin ::-webkit-scrollbar-thumb {
+    background: rgba(240, 238, 227, 0.16);
+    border-radius: 8px;
+}
+
+.tetris-skin ::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+/* G-code viewer embedded in a Tetris panel */
+.tetris-skin .tetris .viewer-wrapper,
+.tetris-skin .tetris #gcodeviewer {
+    border-radius: 18px;
+    overflow: hidden;
+}
+
+/* Tooltips */
+.tetris-skin .v-tooltip__content {
+    background: rgba(14, 15, 10, 0.95);
+    color: var(--ts-white);
+    border-radius: 10px;
+    font-family: var(--ts-font-text);
+    box-shadow: 0 0 0 1px var(--ts-line);
+}
+
+/* the viewer sizes itself on the window height: fit it inside the large Tetris panel */
+.tetris-skin .tetris-viewer .viewer {
+    height: max(280px, calc(var(--app-height, 100vh) - 500px)) !important;
+}
+
+.tetris-skin .tetris-viewer .withScrubber .viewer {
+    height: max(240px, calc(var(--app-height, 100vh) - 560px)) !important;
+}
+
+.tetris-skin .tetris-viewer .gcode-viewer-panel {
+    background: transparent !important;
+    box-shadow: none !important;
+}

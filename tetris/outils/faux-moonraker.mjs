@@ -101,9 +101,15 @@ const settings = {
     'servo selecteur': { minimum_pulse_width: 0.001, maximum_pulse_width: 0.002, maximum_servo_angle: 180 },
     'temperature_sensor skr': { sensor_type: 'temperature_mcu', sensor_mcu: 'mcu' },
     ...Object.fromEntries(macros.map((name) => [`gcode_macro ${name.toLowerCase()}`, { gcode: '' }])),
+    'gcode_macro start_print': {
+        description: 'Démarrage : chauffe, palpage, maillage',
+        gcode: '{% set BED = params.BED|default(60)|float %}\n{% set EXTRUDER = params.EXTRUDER|default(215)|float %}\n{% set MATERIAL = params.MATERIAL|default("PLA") %}\nG28',
+    },
+    'gcode_macro clean_nozzle': { gcode: '{% set PASSES = params.PASSES|default(4)|int %}\nG28' },
 }
 
 const status = {
+    ...Object.fromEntries(macros.filter((n) => !n.startsWith('_')).map((name) => [`gcode_macro ${name}`, {}])),
     webhooks: { state: SCENARIO === 'shutdown' ? 'shutdown' : 'ready', state_message: 'Printer is ready' },
     configfile: {
         config: Object.fromEntries(Object.keys(settings).map((k) => [k, {}])),
@@ -154,6 +160,8 @@ const status = {
         position: [200, 180, 74.2, 0],
         max_velocity: 210,
         max_accel: 2700,
+        square_corner_velocity: 5,
+        minimum_cruise_ratio: 0.5,
     },
     heaters: {
         available_heaters: ['extruder', 'heater_bed'],
@@ -261,6 +269,22 @@ const gcodeStore = [
     ['ok', 'response'],
 ].map(([message, type], i) => ({ message, type, time: now - 600 + i * 60 }))
 
+const tetrisDb = {}
+const timelapseSettings = {
+    enabled: true,
+    mode: 'layermacro',
+    camera: 'Plateau',
+    snapshoturl: '',
+    parkhead: false,
+    parkpos: 'back_left',
+    autorender: true,
+    output_framerate: 30,
+    variable_fps: false,
+    targetlength: 10,
+    duplicatelastframe: 5,
+    blockedsettings: [],
+}
+
 function rpc(method, params) {
     switch (method) {
         case 'server.connection.identify':
@@ -269,9 +293,9 @@ function rpc(method, params) {
             return {
                 klippy_connected: true,
                 klippy_state: SCENARIO === 'shutdown' ? 'shutdown' : 'ready',
-                components: ['history', 'update_manager', 'file_manager', 'database', 'data_store', 'machine'],
+                components: ['history', 'update_manager', 'file_manager', 'database', 'data_store', 'machine', 'timelapse', 'webcam'],
                 failed_components: [],
-                registered_directories: ['config', 'gcodes', 'logs'],
+                registered_directories: ['config', 'gcodes', 'logs', 'timelapse', 'timelapse_frames'],
                 warnings: [],
                 websocket_count: 1,
                 moonraker_version: 'v0.9.3-12',
@@ -283,10 +307,15 @@ function rpc(method, params) {
         case 'machine.system_info':
             return {
                 system_info: {
-                    cpu_info: { cpu_count: 4, model: 'Raspberry Pi 4' },
+                    cpu_info: { cpu_count: 4, model: 'Raspberry Pi 4', total_memory: 3884000, memory_units: 'kB' },
                     distribution: { name: 'Debian' },
-                    available_services: ['klipper', 'moonraker'],
-                    service_state: {},
+                    available_services: ['klipper', 'moonraker', 'crowsnest', 'KlipperScreen'],
+                    service_state: {
+                        klipper: { active_state: 'active', sub_state: 'running' },
+                        moonraker: { active_state: 'active', sub_state: 'running' },
+                        crowsnest: { active_state: 'active', sub_state: 'running' },
+                        KlipperScreen: { active_state: 'inactive', sub_state: 'dead' },
+                    },
                     virtualization: {},
                     python: {},
                     network: {},
@@ -306,8 +335,15 @@ function rpc(method, params) {
                 websocket_connections: 1,
             }
         case 'server.database.list':
-            return { namespaces: ['mainsail', 'moonraker'] }
+            return { namespaces: ['mainsail', 'moonraker', 'tetris'] }
+        case 'server.database.post_item':
+            if (params?.namespace === 'tetris') tetrisDb[params.key] = params.value
+            return { namespace: params?.namespace, key: params?.key, value: params?.value }
         case 'server.database.get_item':
+            if (params?.namespace === 'tetris') {
+                if (!(params.key in tetrisDb)) throw { code: 404, message: 'Key not found' }
+                return { namespace: 'tetris', key: params.key, value: tetrisDb[params.key] }
+            }
             if (params?.namespace === 'mainsail' && !params.key) {
                 return {
                     namespace: 'mainsail',
@@ -365,6 +401,17 @@ function rpc(method, params) {
                     disk_usage: { total: 1e10, used: 1e9, free: 9e9 },
                     root_info: { name: 'config', permissions: 'rw' },
                 }
+            if (p === 'timelapse')
+                return {
+                    dirs: [],
+                    files: [
+                        { filename: 'timelapse_support_buse_20261212.mp4', modified: now - 86400 * 2, size: 18e6 },
+                        { filename: 'timelapse_support_buse_20261212.jpg', modified: now - 86400 * 2, size: 2e5 },
+                        { filename: 'timelapse_lotus_xl_20261210.mp4', modified: now - 86400 * 4, size: 42e6 },
+                    ].map((f) => ({ ...f, permissions: 'rw' })),
+                    disk_usage: { total: 1e10, used: 1e9, free: 9e9 },
+                    root_info: { name: 'timelapse', permissions: 'rw' },
+                }
             if (p === 'config/macros')
                 return {
                     dirs: [],
@@ -400,7 +447,7 @@ function rpc(method, params) {
             return tempSeries()
         case 'server.history.list':
             return {
-                count: 3,
+                count: 37,
                 jobs: [
                     {
                         job_id: '1',
@@ -438,15 +485,27 @@ function rpc(method, params) {
                         exists: true,
                         metadata: {},
                     },
+                    ...Array.from({ length: 34 }, (_, i) => ({
+                        job_id: String(10 + i),
+                        filename: ['Lotus XL.gcode', 'Onde.gcode', 'Bonbon.gcode', 'Support moteur Y.gcode'][i % 4],
+                        status: i % 7 === 3 ? 'error' : i % 9 === 5 ? 'cancelled' : 'completed',
+                        start_time: now - 250000 - i * 160000,
+                        end_time: now - 240000 - i * 160000,
+                        print_duration: 3000 + (i % 5) * 2400,
+                        total_duration: 3400 + (i % 5) * 2400,
+                        filament_used: 6000 + (i % 4) * 9000,
+                        exists: true,
+                        metadata: {},
+                    })),
                 ],
             }
         case 'server.history.totals':
             return {
                 job_totals: {
-                    total_jobs: 3,
-                    total_time: 10000,
-                    total_print_time: 9000,
-                    total_filament_used: 20000,
+                    total_jobs: 37,
+                    total_time: 290000,
+                    total_print_time: 268000,
+                    total_filament_used: 642000,
                     longest_job: 5580,
                     longest_print: 5580,
                 },
@@ -537,7 +596,36 @@ function rpc(method, params) {
                 },
             }
         case 'server.webcams.list':
-            return { webcams: [] }
+            return {
+                webcams: [
+                    {
+                        name: 'Plateau',
+                        location: 'printer',
+                        service: 'mjpegstreamer-adaptive',
+                        enabled: true,
+                        icon: 'mdiWebcam',
+                        target_fps: 15,
+                        target_fps_idle: 5,
+                        stream_url: '/webcam/?action=stream',
+                        snapshot_url: '/webcam/?action=snapshot',
+                        flip_horizontal: false,
+                        flip_vertical: false,
+                        rotation: 0,
+                        aspect_ratio: '16:9',
+                        extra_data: {},
+                        source: 'database',
+                        uid: 'cam-1',
+                    },
+                ],
+            }
+        case 'machine.timelapse.get_settings':
+        case 'machine.timelapse.post_settings':
+            Object.assign(timelapseSettings, params ?? {})
+            return timelapseSettings
+        case 'machine.timelapse.lastframeinfo':
+            return { framecount: printing ? 312 : 0, lastframefile: printing ? 'frame000312.jpg' : '' }
+        case 'printer.query_endstops.status':
+            return { x: 'open', y: 'open', z: 'TRIGGERED' }
         case 'server.announcements.list':
             return { entries: [], feeds: [] }
         case 'printer.info':

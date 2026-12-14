@@ -2,10 +2,13 @@
     <div class="tetris-dock-wrap">
         <div v-if="editing" class="tetris-dock__edit">
             <span class="mono tetris-dock__edit-title">Personnaliser</span>
-            <span class="tetris-dock__edit-text">× masque une rubrique · ↗ détacher dans le fond : étape 3</span>
+            <span class="tetris-dock__edit-text">
+                ↗ détache dans le fond · × masque · la disposition est gardée sur l’imprimante
+            </span>
             <button v-for="item in hiddenItems" :key="item.id" class="chip" @click="$emit('restore', item.id)">
                 + {{ item.label }}
             </button>
+            <button class="chip" @click="$emit('reset')">Disposition d’origine</button>
         </div>
         <nav aria-label="Navigation principale" class="tetris-dock">
             <div
@@ -31,6 +34,14 @@
                         aria-hidden="true">
                         <path :d="item.icon" />
                     </svg>
+                </button>
+                <button
+                    v-if="editing && item.id"
+                    class="tetris-dock__badge tetris-dock__badge--detach"
+                    :aria-label="`Détacher ${item.label} dans le fond`"
+                    :title="`Détacher ${item.label} dans le fond`"
+                    @click="$emit('detach', item.id)">
+                    ↗
                 </button>
                 <button
                     v-if="editing && item.id"
@@ -79,12 +90,16 @@ interface DockItem {
 export default class TetrisDock extends Vue {
     @Prop({ type: String, default: null }) readonly current!: string | null
     @Prop({ type: Array, default: () => [] }) readonly hidden!: string[]
+    /** sections detached in the background: not in the dock any more */
+    @Prop({ type: Array, default: () => [] }) readonly detached!: string[]
     @Prop({ type: Boolean, default: false }) readonly editing!: boolean
 
     customizeIcon = CUSTOMIZE_ICON
 
     get items(): DockItem[] {
-        const rubriques = RUBRIQUES.filter((rubrique) => !this.hidden.includes(rubrique.id))
+        const rubriques = RUBRIQUES.filter(
+            (rubrique) => !this.hidden.includes(rubrique.id) && !this.detached.includes(rubrique.id)
+        )
 
         return [{ id: null, label: 'Accueil', icon: HOME_ICON }, ...rubriques]
     }
@@ -173,6 +188,13 @@ export default class TetrisDock extends Vue {
     align-items: center;
     justify-content: center;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.tetris-dock__badge--detach {
+    right: auto;
+    left: -7px;
+    background: #d4ff00;
+    color: #0e0f0a !important;
 }
 
 .tetris-dock__sep {

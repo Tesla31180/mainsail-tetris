@@ -29,6 +29,14 @@ export type TetrisView =
     | 'system'
     | 'chart'
     | 'console'
+    | 'console-help'
+    | 'files'
+    | 'viewer'
+    | 'mesh3d'
+    | 'macros'
+    | 'macro-vars-all'
+    | 'webcam'
+    | 'timelapse'
 
 export interface TetrisSub {
     id: string
@@ -38,6 +46,8 @@ export interface TetrisSub {
     actions?: TetrisAction[]
     /** chart kind or macro name, depending on the view */
     option?: string
+    /** opens as a large panel (whole height, the sphere shrinks into the header) */
+    large?: boolean
 }
 
 export interface TetrisRubrique {
@@ -107,6 +117,7 @@ export const RUBRIQUES: TetrisRubrique[] = [
         icon: 'M3 17l5-4 4 3 4-6 5 5M3 21h18',
         subs: [
             { id: 'maillage', label: 'Maillage', desc: 'Profil chargé', view: 'mesh' },
+            { id: 'maillage3d', label: 'Maillage 3D', desc: 'Relief du plateau', view: 'mesh3d', large: true },
             {
                 id: 'calibration',
                 label: 'Calibration',
@@ -152,9 +163,16 @@ export const RUBRIQUES: TetrisRubrique[] = [
         label: 'Fichiers',
         icon: 'M6 3h8l4 4v14H6zM14 3v4h4',
         subs: [
-            { id: 'gcodes', label: 'G-codes', desc: 'Prêts à imprimer', view: 'gcodes' },
+            { id: 'gcodes', label: 'G-codes', desc: 'Prêts à imprimer', view: 'files', large: true },
             { id: 'config', label: 'Configuration', desc: 'printer.cfg et macros', view: 'config-files' },
-            { id: 'historique', label: 'Historique', desc: 'Impressions passées', view: 'history' },
+            { id: 'visionneuse', label: 'Visionneuse', desc: 'Aperçu 3D du G-code', view: 'viewer', large: true },
+            {
+                id: 'historique',
+                label: 'Historique',
+                desc: 'Impressions et statistiques',
+                view: 'history',
+                large: true,
+            },
         ],
     },
     {
@@ -164,7 +182,26 @@ export const RUBRIQUES: TetrisRubrique[] = [
         subs: [
             { id: 'cartes', label: 'Cartes', desc: 'SKR, XIAO, Pi', view: 'boards' },
             { id: 'maj', label: 'Mises à jour', desc: 'Flash par USB, logiciels', view: 'updates' },
-            { id: 'systeme', label: 'Système', desc: 'Redémarrer, Mainsail classique', view: 'system' },
+            { id: 'systeme', label: 'Système', desc: 'Services, limites, journaux', view: 'system', large: true },
+        ],
+    },
+    {
+        id: 'macros',
+        label: 'Macros',
+        icon: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 16h7M16.5 12.5v7',
+        subs: [
+            { id: 'toutes', label: 'Toutes', desc: 'Par groupe, avec paramètres', view: 'macros', large: true },
+            { id: 'favoris', label: 'Favoris', desc: 'Tes raccourcis', view: 'macros', option: 'favoris' },
+            { id: 'variables', label: 'Variables', desc: 'Valeurs des macros', view: 'macro-vars-all' },
+        ],
+    },
+    {
+        id: 'camera',
+        label: 'Caméra',
+        icon: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7z',
+        subs: [
+            { id: 'direct', label: 'Direct', desc: 'Flux en temps réel', view: 'webcam', large: true },
+            { id: 'timelapse', label: 'Timelapse', desc: 'Vidéos et réglages', view: 'timelapse', large: true },
         ],
     },
     {
@@ -181,7 +218,10 @@ export const RUBRIQUES: TetrisRubrique[] = [
         label: 'Console',
         icon: 'M4 6l5 6-5 6M12 18h8',
         tag: 'klippy · en direct',
-        subs: [{ id: 'journal', label: 'Journal', desc: 'Commandes et messages', view: 'console' }],
+        subs: [
+            { id: 'journal', label: 'Journal', desc: 'Commandes et messages', view: 'console', large: true },
+            { id: 'aide', label: 'Aide', desc: 'Toutes les commandes', view: 'console-help' },
+        ],
     },
 ]
 

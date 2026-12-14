@@ -1,0 +1,404 @@
+<template>
+    <div v-if="compact || favoritesOnly" class="tetris-macros-compact">
+        <div v-if="shortList.length" class="t-row">
+            <button
+                v-for="macro in shortList"
+                :key="macro.name"
+                class="chip tetris-macros__chip"
+                :disabled="isGuarded(macro.name)"
+                :title="macro.description || macro.name"
+                @click="sendGcode(macro.name)">
+                {{ macro.name }}
+            </button>
+        </div>
+        <div v-else class="empty">Aucun favori : ★ dans Macros › Toutes pour en ajouter.</div>
+        <p v-if="!compact" class="note tetris-macros__note">Un clic envoie la macro avec ses valeurs par défaut.</p>
+    </div>
+
+    <div v-else class="tetris-macros">
+        <div class="tetris-macros__list">
+            <div class="t-row">
+                <input
+                    v-model="search"
+                    class="field tetris-macros__search"
+                    :placeholder="`Chercher une macro (${allMacros.length})`"
+                    aria-label="Chercher une macro" />
+                <button :class="{ chip: true, 'chip--on': filter === 'all' }" @click="filter = 'all'">Toutes</button>
+                <button :class="{ chip: true, 'chip--on': filter === 'fav' }" @click="filter = 'fav'">★ Favoris</button>
+                <button :class="{ chip: true, 'chip--on': filter === 'hidden' }" @click="filter = 'hidden'">
+                    Masquées (_)
+                </button>
+            </div>
+            <div class="scroll tetris-macros__groups">
+                <div v-for="group in groups" :key="group.name">
+                    <div class="mono tetris-macros__group">{{ group.name }}</div>
+                    <div class="t-row">
+                        <button
+                            v-for="macro in group.macros"
+                            :key="macro.name"
+                            :class="{
+                                chip: true,
+                                'chip--on': macro.name === selectedName,
+                                'tetris-macros__chip': true,
+                            }"
+                            :style="{ opacity: isGuarded(macro.name) ? 0.45 : 1 }"
+                            :title="macro.description || macro.name"
+                            @click="selectedName = macro.name">
+                            {{ macro.name }}{{ isFavorite(macro.name) ? ' ★' : '' }}
+                        </button>
+                    </div>
+                </div>
+                <div v-if="!groups.length" class="empty">Aucune macro ne correspond.</div>
+            </div>
+            <p class="note">
+                Atténué : refusé pendant l’impression. Les macros qui commencent par « _ » sont internes (filtre «
+                Masquées »). Les groupes de Mainsail (Réglages › Macros) sont repris s’il y en a.
+            </p>
+        </div>
+
+        <aside v-if="selected" class="card tetris-macros__detail">
+            <div class="tetris-macros__head">
+                <span class="big tetris-macros__name">{{ selected.name }}</span>
+                <button
+                    class="chip"
+                    :class="{ 'chip--on': isFavorite(selected.name) }"
+                    :aria-pressed="isFavorite(selected.name) ? 'true' : 'false'"
+                    @click="toggleFavorite(selected.name)">
+                    ★ favori
+                </button>
+            </div>
+            <div class="note">{{ selected.description || 'Pas de description.' }}</div>
+            <div v-if="params.length" class="tetris-macros__params">
+                <label v-for="param in params" :key="param.name" class="tetris-macros__param">
+                    <span class="mono tetris-macros__param-name">{{ param.name }}</span>
+                    <input
+                        v-model="values[param.name]"
+                        class="field tetris-macros__input"
+                        :placeholder="param.default !== null ? `défaut : ${param.default}` : 'vide'"
+                        :inputmode="param.type === 'int' || param.type === 'double' ? 'decimal' : 'text'"
+                        @keyup.enter="send" />
+                </label>
+            </div>
+            <div v-else class="note">Cette macro n’a pas de paramètres.</div>
+            <div v-if="variables.length" class="tetris-macros__vars">
+                <div class="mono">Variables</div>
+                <div v-for="variable in variables" :key="variable.name" class="tetris-macros__var">
+                    <span>{{ variable.name }}</span>
+                    <span class="mono">{{ variable.value }}</span>
+                </div>
+            </div>
+            <div class="mono">Commande envoyée</div>
+            <code class="tetris-macros__command">{{ command }}</code>
+            <div class="tetris-macros__actions">
+                <button class="act act--primary" :disabled="isGuarded(selected.name)" @click="send">
+                    Envoyer
+                    <span class="mono">{{ isGuarded(selected.name) ? 'après le print' : 'Entrée' }}</span>
+                </button>
+                <button class="act" @click="copy">
+                    {{ copied ? 'Copié' : 'Copier' }}
+                    <span class="mono">G-code</span>
+                </button>
+            </div>
+        </aside>
+        <aside v-else class="card tetris-macros__detail empty">Choisis une macro pour voir ses paramètres.</aside>
+    </div>
+</template>
+
+<script lang="ts">
+import { Component, Mixins, Prop, Watch } from 'vue-property-decorator'
+import TetrisMixin from '@/components/mixins/tetris'
+import { PrinterStateMacro } from '@/store/printer/types'
+import { GuiMacrosStateMacrogroup } from '@/store/gui/macros/types'
+import { getMacroParams } from '@/plugins/helpers'
+import { tetrisLayout, updateLayout } from '@/components/tetris/layout'
+import { flattenFields } from '@/components/tetris/buffer'
+import { formatValue } from '@/components/tetris/helpers'
+
+const COPY_FEEDBACK = 1500
+
+interface MacroItem {
+    name: string
+    description: string | null
+    params: PrinterStateMacro['params']
+    variables: Record<string, unknown>
+}
+
+/** Automatic groups when Mainsail has none: first matching rule wins */
+const AUTO_GROUPS: [string, RegExp][] = [
+    ['Impression', /^(START_PRINT|END_PRINT|PAUSE|RESUME|CANCEL_PRINT|PRINT_|SET_PAUSE|M600|PURGE)/],
+    ['Outils & buffer', /^(T\d|TOOL_|UNLOAD_|LOAD_|RP2040_|SPOOL|SET_SPOOL|FT_|CHECK_FILAMENT|_?BUFFER)/],
+    ['Entretien', /^(CLEAN|NETTOYAGE|WIPE|SHAKE|LUBE)/],
+    ['Calibration', /^(CALIB|PID|PROBE|BED_|Z_|TEST|AXIS_|SKEW|SHAPER|PA_)/],
+    ['Machine', /^(MCU_|FLASH_|RESTART|REBOOT|SHUTDOWN|UPDATE)/],
+]
+
+/** Macros: every macro by group, its parameters as a form, favourites (saved on the printer) */
+@Component
+export default class TetrisMacros extends Mixins(TetrisMixin) {
+    @Prop({ type: Boolean, default: false }) readonly compact!: boolean
+    @Prop({ type: Boolean, default: false }) readonly favoritesOnly!: boolean
+
+    search = ''
+    filter: 'all' | 'fav' | 'hidden' = 'all'
+    selectedName: string | null = null
+    values: Record<string, string> = {}
+    copied = false
+
+    get allMacros(): MacroItem[] {
+        return (this.$store.getters['printer/macros'] ?? []) as MacroItem[]
+    }
+
+    get hiddenMacros(): MacroItem[] {
+        const printer = this.$store.state.printer as Record<string, unknown>
+        const settings = (this.$store.state.printer.configfile?.settings ?? {}) as Record<string, { gcode?: string }>
+
+        return Object.keys(printer)
+            .filter((key) => key.toLowerCase().startsWith('gcode_macro _'))
+            .map((key) => {
+                const name = key.slice('gcode_macro '.length)
+                const config = settings[key.toLowerCase()] ?? { gcode: '' }
+                return {
+                    name,
+                    description: null,
+                    params: getMacroParams({ gcode: config.gcode ?? '' }),
+                    variables: (printer[key] ?? {}) as Record<string, unknown>,
+                }
+            })
+            .sort((a, b) => a.name.localeCompare(b.name))
+    }
+
+    get favorites(): string[] {
+        return tetrisLayout.layout.favorites
+    }
+
+    get shortList(): MacroItem[] {
+        const favorites = this.allMacros.filter((macro) => this.isFavorite(macro.name))
+        return favorites.length || this.favoritesOnly ? favorites : this.allMacros.slice(0, 12)
+    }
+
+    get filtered(): MacroItem[] {
+        const source = this.filter === 'hidden' ? this.hiddenMacros : this.allMacros
+        const search = this.search.trim().toUpperCase()
+
+        return source.filter(
+            (macro) =>
+                (this.filter !== 'fav' || this.isFavorite(macro.name)) &&
+                (!search || macro.name.toUpperCase().includes(search))
+        )
+    }
+
+    get mainsailGroups(): GuiMacrosStateMacrogroup[] {
+        return this.$store.getters['gui/macros/getAllMacrogroups'] ?? []
+    }
+
+    get groups(): { name: string; macros: MacroItem[] }[] {
+        const macros = this.filtered
+        const used = new Set<string>()
+        const groups: { name: string; macros: MacroItem[] }[] = []
+
+        const mainsail = this.filter === 'hidden' ? [] : this.mainsailGroups
+        if (mainsail.length) {
+            mainsail.forEach((group) => {
+                const names = (group.macros ?? []).map((macro) => macro.name.toUpperCase())
+                const items = macros.filter((macro) => names.includes(macro.name.toUpperCase()))
+                items.forEach((macro) => used.add(macro.name))
+                if (items.length) groups.push({ name: group.name, macros: items })
+            })
+        } else {
+            AUTO_GROUPS.forEach(([name, rule]) => {
+                const items = macros.filter((macro) => !used.has(macro.name) && rule.test(macro.name.replace(/^_/, '')))
+                items.forEach((macro) => used.add(macro.name))
+                if (items.length) groups.push({ name, macros: items })
+            })
+        }
+
+        const rest = macros.filter((macro) => !used.has(macro.name))
+        if (rest.length) groups.push({ name: groups.length ? 'Autres' : 'Macros', macros: rest })
+
+        return groups
+    }
+
+    get selected(): MacroItem | null {
+        return [...this.allMacros, ...this.hiddenMacros].find((macro) => macro.name === this.selectedName) ?? null
+    }
+
+    get params(): { name: string; type: string | null; default: string | null }[] {
+        const params = this.selected?.params ?? {}
+        return Object.entries(params ?? {}).map(([name, param]) => ({ name, type: param.type, default: param.default }))
+    }
+
+    get variables(): { name: string; value: string }[] {
+        return flattenFields((this.selected?.variables ?? {}) as Record<string, unknown>).map(([name, value]) => ({
+            name,
+            value: formatValue(value),
+        }))
+    }
+
+    get command(): string {
+        if (!this.selected) return ''
+
+        const args = this.params
+            .filter((param) => (this.values[param.name] ?? '').trim() !== '')
+            .map((param) => {
+                const value = this.values[param.name].trim()
+                return `${param.name}=${/\s/.test(value) ? `"${value}"` : value}`
+            })
+
+        return [this.selected.name, ...args].join(' ')
+    }
+
+    @Watch('selectedName')
+    onSelectedChanged(): void {
+        this.values = {}
+    }
+
+    isFavorite(name: string): boolean {
+        return this.favorites.includes(name)
+    }
+
+    toggleFavorite(name: string): void {
+        updateLayout((layout) => {
+            layout.favorites = layout.favorites.includes(name)
+                ? layout.favorites.filter((item) => item !== name)
+                : [...layout.favorites, name]
+        })
+    }
+
+    send(): void {
+        if (this.command) this.sendGcode(this.command)
+    }
+
+    async copy(): Promise<void> {
+        try {
+            await navigator.clipboard.writeText(this.command)
+            this.copied = true
+            setTimeout(() => (this.copied = false), COPY_FEEDBACK)
+        } catch {
+            // the clipboard is only available on https or localhost: nothing else to do
+        }
+    }
+}
+</script>
+
+<style scoped>
+.tetris-macros {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    gap: 18px;
+    height: 100%;
+    min-height: 0;
+}
+
+.tetris-macros__list {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-height: 0;
+}
+
+.tetris-macros__search {
+    flex: 1;
+    min-width: 200px;
+    height: 40px;
+    font-family: 'Urbanist Variable', sans-serif;
+}
+
+.tetris-macros__groups {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.tetris-macros__group {
+    margin-bottom: 8px;
+}
+
+.tetris .tetris-macros__chip {
+    height: 34px;
+    font-size: 11px;
+}
+
+.tetris-macros__detail {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-color: rgba(212, 255, 0, 0.3);
+    overflow-y: auto;
+}
+
+.tetris-macros__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+.tetris-macros__name {
+    font-size: 28px;
+    word-break: break-all;
+}
+
+.tetris-macros__params {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.tetris-macros__param {
+    display: grid;
+    grid-template-columns: 140px minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+}
+
+.tetris-macros__param-name {
+    color: #f0eee3 !important;
+    word-break: break-all;
+}
+
+.tetris-macros__input {
+    width: 100%;
+    height: 40px;
+}
+
+.tetris-macros__vars {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tetris-macros__var {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 13px;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(240, 238, 227, 0.06);
+}
+
+.tetris-macros__command {
+    display: block;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: rgba(5, 6, 4, 0.6);
+    color: #f0eee3;
+    font:
+        400 12.5px/1.5 'JetBrains Mono Variable',
+        monospace;
+    word-break: break-all;
+}
+
+.tetris-macros__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: auto;
+}
+
+.tetris-macros__note {
+    margin: 10px 0 0;
+}
+</style>

@@ -1,4 +1,3 @@
-import Tetris from '../pages/Tetris.vue'
 import Dashboard from '../pages/Dashboard.vue'
 import Webcam from '../pages/Webcam.vue'
 import Farm from '../pages/Farm.vue'
@@ -29,7 +28,7 @@ const routes: AppRoute[] = [
         title: 'Tetris',
         path: ROUTE_PATHS.tetris,
         icon: mdiHomeVariantOutline,
-        component: Tetris,
+        component: () => import('../pages/Tetris.vue'),
         alwaysShow: true,
         showInNavi: true,
         position: 5,

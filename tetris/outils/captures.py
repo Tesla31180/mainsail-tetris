@@ -21,7 +21,14 @@ with sync_playwright() as p:
     page.screenshot(path=f'{prefix}-home.png')
     for target in targets:
         rub, _, sub = target.partition('/')
-        page.click(f'nav[aria-label="Navigation principale"] button[aria-label="{rub}"]')
+        dock_button = f'nav[aria-label="Navigation principale"] button[aria-label="{rub}"]'
+        if not page.locator(dock_button).count():
+            # rubrique détachée dans le fond : la remettre dans le dock pour la capture
+            page.hover(f'section[aria-label="{rub} (détachée)"]')
+            time.sleep(0.4)
+            page.click(f'section[aria-label="{rub} (détachée)"] button[aria-label="Remettre dans le dock"]')
+            time.sleep(0.6)
+        page.click(dock_button)
         time.sleep(0.6)
         if sub:
             page.click(f'.tetris-sheet__nav button:has-text("{sub}")')

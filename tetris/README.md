@@ -44,13 +44,19 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
 ## Étapes
 
 1. ✅ Accueil, dock et panneaux branchés sur l'imprimante (13/12/2026).
-2. Toutes les rubriques et réglages.
-3. Rubriques détachables + mémorisation de la disposition.
+2. ✅ Toutes les rubriques habillées (planche 08) : Fichiers (gestionnaire complet, visionneuse, historique &
+   statistiques), Plateau › Maillage 3D, Machine › Système (Pi, services, limites, fins de course, journaux),
+   mises à jour bouton par bouton, Macros (groupes, paramètres, favoris, variables), Caméra (direct, timelapse),
+   Console (journal filtrable, aide). Les fenêtres Mainsail encore utilisées (éditeur, mises à jour, palpage…)
+   prennent le style Tetris (`tetris-skin.css`) (14/12/2026).
+3. ✅ Rubriques détachables dans le fond de l'accueil, déplaçables, 3 tailles, jamais par-dessus la sphère, les cartes,
+   l'en-tête ou le dock ; « grand panneau » (la sphère passe en pastille dans l'en-tête) ; disposition gardée sur
+   l'imprimante (base Moonraker, espace `tetris`, clé `layout`) (14/12/2026).
 4. ✅ Script d'installation (`tetris/install/install_tetris.sh`, Mainsail d'origine gardé sur le port 8080 — ou le
    premier libre parmi 8081, 8082, 8888 si la webcam occupe 8080 —, retour arrière avec `--retour`) et PDF
    détaillé pour débutant (13/12/2026).
 
-## Où est le code (étape 1)
+## Où est le code
 
 - `src/pages/Tetris.vue` : la page, sur `/`. Le tableau de bord Mainsail d'origine est sur `/dashboard`, toutes les
   autres pages Mainsail sont inchangées (lien « Tetris » en tête du menu de gauche pour revenir).
@@ -59,6 +65,10 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
 - `src/components/tetris/` : fond, en-tête, orbite, cartes, dock, panneau ; `views/` : le contenu de chaque sous-menu ;
   `rubriques.ts` : la liste du dock et des sous-menus ; `buffer.ts` : lecture de T0 / T1 ; `helpers.ts` : couleurs,
   dégradé, garde-fous.
+- `layout.ts` : disposition (rubriques masquées, détachées, sous-menu retenu, macros favorites), lue et écrite dans la
+  base Moonraker ; `placement.ts` : placement sans chevauchement (testé dans `tests/components/tetris/`) ;
+  `TetrisWidget.vue` : une rubrique détachée ; `TetrisView.vue` : aiguillage vers la bonne vue ;
+  `tetris-skin.css` : habillage des fenêtres Mainsail, actif seulement sur la page Tetris.
 - `src/components/mixins/tetris.ts` : accès imprimante, existence des commandes, garde-fou pendant l'impression.
 - Polices embarquées (paquets `@fontsource`) : pas besoin d'internet sur le Pi.
 - Les textes de Tetris sont écrits directement en français (interface personnelle, pas de traduction).
@@ -78,10 +88,18 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
   sont listés tels quels dans Outils & filament › Buffer. Le poids restant ne s'affiche que s'il vient de
   `rp2040_buffer` (pas du tracker).
 
+- Rubriques détachées : ↗ dans l'en-tête d'un panneau (ou en mode « Personnaliser » du dock). Dans le fond : ⠿ pour
+  glisser (posée sur la place libre la plus proche), ⤧ place libre suivante, S / M / L, ↙ retour dans le dock,
+  × masquer. Positions gardées en fractions de l'écran : elles suivent la taille de la fenêtre. « Disposition
+  d'origine » dans le mode Personnaliser remet tout à zéro.
+- Échap ferme le panneau ouvert (sauf si une fenêtre — éditeur, lancement d'impression — est au-dessus).
+
 ### Tester sans imprimante
 
 `tetris/outils/faux-moonraker.mjs` (Node + `ws`) sert `dist/` et répond aux appels de Mainsail ; scénarios
-`printing`, `paused`, `idle`, `shutdown`. `tetris/outils/captures.py` prend des captures avec Playwright.
+`printing`, `paused`, `idle`, `shutdown` (webcam, timelapse, services, fins de course et base `tetris` simulés).
+`tetris/outils/captures.py` prend des captures avec Playwright (une rubrique détachée est remise dans le dock pour la
+capture).
 
 ## Installation sur le Pi
 
