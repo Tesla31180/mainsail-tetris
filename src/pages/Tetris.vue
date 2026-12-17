@@ -5,8 +5,13 @@
             <tetris-header :compact="largeOpen" @home="closeSheet" />
         </div>
 
-        <main v-show="!largeOpen" class="tetris-page__main">
-            <tetris-orbit :scale="orbitScale" :shrunk="sheetOpen" />
+        <main v-show="!largeOpen" class="tetris-page__main" :class="{ 'tetris-page__main--front': popFocus }">
+            <tetris-orbit
+                :scale="orbitScale"
+                :shrunk="sheetOpen"
+                @focus="popFocus = $event"
+                @big="openLarge"
+                @detach="detachFromPop" />
         </main>
 
         <div v-show="!largeOpen" class="tetris-page__widgets">
@@ -18,15 +23,20 @@
                 :x="widget.x"
                 :y="widget.y"
                 :width="widget.width"
-                :size="widget.size"
-                :dragging="drag !== null && drag.id === widget.id"
+                :height="widget.height"
+                :size-text="widget.sizeText"
+                :dragging="(drag !== null && drag.id === widget.id) || (resizing !== null && resizing.id === widget.id)"
                 @measure="onMeasure(widget.id, $event)"
                 @drag-start="onDragStart(widget.id, $event)"
+                @resize-start="onResizeStart(widget.id, $event)"
+                @resize-by="resizeBy(widget.id, $event)"
+                @reset-size="resetSize(widget.id)"
                 @pick="pickWidgetSub(widget.id, $event)"
                 @next="moveToNext(widget.id)"
-                @size="cycleSize(widget.id)"
                 @dock="dockWidget(widget.id)"
                 @hide="hideRubrique(widget.id)" />
+            <span v-for="x in guidesX" :key="`gx${x}`" class="tetris-page__guide-x" :style="{ left: `${x}px` }" />
+            <span v-for="y in guidesY" :key="`gy${y}`" class="tetris-page__guide-y" :style="{ top: `${y}px` }" />
         </div>
 
         <div v-if="largeOpen && openRubrique && openSub" class="tetris-page__large">
@@ -62,6 +72,9 @@
                 @reset="resetLayout"
                 @toggle-edit="editing = !editing" />
         </div>
+
+        <tetris-palette />
+        <tetris-night :enabled="!sheetOpen && !popFocus && drag === null && resizing === null" />
     </div>
 </template>
 
@@ -74,6 +87,8 @@ import TetrisOrbit from '@/components/tetris/TetrisOrbit.vue'
 import TetrisSheet from '@/components/tetris/TetrisSheet.vue'
 import TetrisDock from '@/components/tetris/TetrisDock.vue'
 import TetrisWidget from '@/components/tetris/TetrisWidget.vue'
+import TetrisPalette from '@/components/tetris/TetrisPalette.vue'
+import TetrisNight from '@/components/tetris/TetrisNight.vue'
 import { RUBRIQUES, TetrisRubrique, TetrisSub } from '@/components/tetris/rubriques'
 import {
     defaultLayout,
@@ -82,10 +97,13 @@ import {
     tetrisLayout,
     TetrisWidgetLayout,
     updateLayout,
-    WIDGET_WIDTHS,
-    WidgetSize,
+    WIDGET_DEFAULT_WIDTH,
+    WIDGET_MAX_HEIGHT,
+    WIDGET_MAX_WIDTH,
+    WIDGET_MIN_HEIGHT,
+    WIDGET_MIN_WIDTH,
 } from '@/components/tetris/layout'
-import { findFreeSpot, nextFreeSpot, placeAll, Rect } from '@/components/tetris/placement'
+import { findFreeSpot, nextFreeSpot, placeAll, Rect, snapRect } from '@/components/tetris/placement'
 import '@fontsource-variable/doto/full'
 import '@fontsource/big-shoulders-display/700'
 import '@fontsource/big-shoulders-display/800'
@@ -103,7 +121,6 @@ const SHEET_HEAD = 74
 const EDGE = 12
 const DEFAULT_WIDGET_HEIGHT = 260
 const OBSTACLE_DELAY = 700
-const SIZES: WidgetSize[] = ['s', 'm', 'l']
 
 interface WidgetView {
     id: string
@@ -112,7 +129,21 @@ interface WidgetView {
     x: number
     y: number
     width: number
-    size: WidgetSize
+    height: number
+    sizeText: string
+}
+
+interface ResizeState {
+    id: string
+    /** where the section sits: it grows towards the bottom right, never out of the window */
+    x: number
+    y: number
+    startX: number
+    startY: number
+    w0: number
+    h0: number
+    w: number
+    h: number
 }
 
 interface DragState {
@@ -125,7 +156,16 @@ interface DragState {
 
 /** Tetris home page: orbit, dock, panels and the sections detached in the background */
 @Component({
-    components: { TetrisBackground, TetrisHeader, TetrisOrbit, TetrisSheet, TetrisDock, TetrisWidget },
+    components: {
+        TetrisBackground,
+        TetrisHeader,
+        TetrisOrbit,
+        TetrisSheet,
+        TetrisDock,
+        TetrisWidget,
+        TetrisPalette,
+        TetrisNight,
+    },
 })
 export default class TetrisPage extends Mixins(BaseMixin) {
     @Ref('root') readonly root!: HTMLElement
@@ -141,6 +181,11 @@ export default class TetrisPage extends Mixins(BaseMixin) {
     obstacles: Rect[] = []
     placed: Record<string, Rect> = {}
     drag: DragState | null = null
+    resizing: ResizeState | null = null
+    guidesX: number[] = []
+    guidesY: number[] = []
+    /** a sub-menu of the home page is open: the page comes in front of the detached sections */
+    popFocus = false
     solveTimer: ReturnType<typeof setTimeout> | null = null
 
     get layout(): TetrisLayout {
@@ -209,6 +254,7 @@ export default class TetrisPage extends Mixins(BaseMixin) {
             const sub = rubrique.subs.find((item) => item.id === widget.sub) ?? rubrique.subs[0]
             const placed = this.placed[widget.id]
             const dragging = this.drag?.id === widget.id ? this.drag : null
+            const resizing = this.resizing?.id === widget.id ? this.resizing : null
 
             out.push({
                 id: widget.id,
@@ -216,8 +262,9 @@ export default class TetrisPage extends Mixins(BaseMixin) {
                 sub,
                 x: dragging ? dragging.x : (placed?.x ?? widget.x * this.viewportWidth),
                 y: dragging ? dragging.y : (placed?.y ?? widget.y * this.viewportHeight),
-                width: this.widgetWidth(widget.size),
-                size: widget.size,
+                width: resizing ? resizing.w : this.widgetWidth(widget.w),
+                height: resizing ? resizing.h : widget.h,
+                sizeText: resizing ? `${resizing.w} × ${resizing.h}` : '',
             })
         })
 
@@ -254,6 +301,7 @@ export default class TetrisPage extends Mixins(BaseMixin) {
         window.removeEventListener('keydown', this.onKeydown)
         this.$root.$off('tetris-open', this.onOpenRequest)
         this.stopDrag()
+        this.onResizeEnd()
         if (this.solveTimer) clearTimeout(this.solveTimer)
     }
 
@@ -269,8 +317,9 @@ export default class TetrisPage extends Mixins(BaseMixin) {
         this.sheet = payload.rubrique
     }
 
-    widgetWidth(size: WidgetSize): number {
-        return Math.min(WIDGET_WIDTHS[size], Math.round(this.viewportWidth * 0.42))
+    /** chosen width, never wider than most of the window */
+    widgetWidth(width: number): number {
+        return Math.min(width, Math.round(this.viewportWidth * 0.9))
     }
 
     onResize(): void {
@@ -315,8 +364,8 @@ export default class TetrisPage extends Mixins(BaseMixin) {
         return {
             x: widget.x * this.viewportWidth,
             y: widget.y * this.viewportHeight,
-            w: this.widgetWidth(widget.size),
-            h: this.heights[widget.id] ?? DEFAULT_WIDGET_HEIGHT,
+            w: this.widgetWidth(widget.w),
+            h: widget.h || (this.heights[widget.id] ?? DEFAULT_WIDGET_HEIGHT),
         }
     }
 
@@ -356,9 +405,18 @@ export default class TetrisPage extends Mixins(BaseMixin) {
         window.addEventListener('pointerup', this.onDragEnd)
     }
 
+    /** Dragging: the section sticks to the window edges and to the other sections (magnet) */
     onDragMove(event: PointerEvent): void {
         if (!this.drag) return
-        this.drag = { ...this.drag, x: event.clientX - this.drag.offsetX, y: event.clientY - this.drag.offsetY }
+
+        const widget = this.layout.detached.find((item) => item.id === this.drag?.id)
+        const raw = { x: event.clientX - this.drag.offsetX, y: event.clientY - this.drag.offsetY }
+        if (!widget) return
+
+        const snapped = snapRect({ ...this.rectOf(widget), ...raw }, this.otherRects(this.drag.id), this.bounds)
+        this.drag = { ...this.drag, x: snapped.x, y: snapped.y }
+        this.guidesX = snapped.guidesX
+        this.guidesY = snapped.guidesY
     }
 
     onDragEnd(): void {
@@ -378,6 +436,76 @@ export default class TetrisPage extends Mixins(BaseMixin) {
         window.removeEventListener('pointermove', this.onDragMove)
         window.removeEventListener('pointerup', this.onDragEnd)
         this.drag = null
+        this.guidesX = []
+        this.guidesY = []
+    }
+
+    /** Free size: drag the corner, the size is shown while resizing */
+    onResizeStart(id: string, event: PointerEvent): void {
+        const widget = this.layout.detached.find((item) => item.id === id)
+        if (!widget) return
+
+        // from where the section is shown (it may have been moved aside to stay free)
+        const rect = {
+            ...this.rectOf(widget),
+            ...(this.placed[id] ? { x: this.placed[id].x, y: this.placed[id].y } : {}),
+        }
+        this.resizing = {
+            id,
+            x: rect.x,
+            y: rect.y,
+            startX: event.clientX,
+            startY: event.clientY,
+            w0: rect.w,
+            h0: rect.h,
+            w: Math.round(rect.w),
+            h: Math.round(rect.h),
+        }
+        window.addEventListener('pointermove', this.onResizeMove)
+        window.addEventListener('pointerup', this.onResizeEnd)
+    }
+
+    onResizeMove(event: PointerEvent): void {
+        const r = this.resizing
+        if (!r) return
+
+        const maxW = Math.max(WIDGET_MIN_WIDTH, Math.min(WIDGET_MAX_WIDTH, this.viewportWidth - EDGE - r.x))
+        const maxH = Math.max(WIDGET_MIN_HEIGHT, Math.min(WIDGET_MAX_HEIGHT, this.viewportHeight - EDGE - r.y))
+        this.resizing = {
+            ...r,
+            w: Math.round(Math.min(maxW, Math.max(WIDGET_MIN_WIDTH, r.w0 + event.clientX - r.startX))),
+            h: Math.round(Math.min(maxH, Math.max(WIDGET_MIN_HEIGHT, r.h0 + event.clientY - r.startY))),
+        }
+    }
+
+    onResizeEnd(): void {
+        const r = this.resizing
+        window.removeEventListener('pointermove', this.onResizeMove)
+        window.removeEventListener('pointerup', this.onResizeEnd)
+        this.resizing = null
+        if (r) {
+            this.saveWidget(r.id, {
+                x: r.x / this.viewportWidth,
+                y: r.y / this.viewportHeight,
+                w: r.w,
+                h: r.h,
+            })
+        }
+    }
+
+    resizeBy(id: string, change: { dw: number; dh: number; h: number }): void {
+        const widget = this.layout.detached.find((item) => item.id === id)
+        if (!widget) return
+
+        const h = widget.h || change.h
+        this.saveWidget(id, {
+            w: Math.min(WIDGET_MAX_WIDTH, Math.max(WIDGET_MIN_WIDTH, widget.w + change.dw)),
+            h: Math.min(WIDGET_MAX_HEIGHT, Math.max(WIDGET_MIN_HEIGHT, h + change.dh)),
+        })
+    }
+
+    resetSize(id: string): void {
+        this.saveWidget(id, { w: WIDGET_DEFAULT_WIDTH, h: 0 })
     }
 
     otherRects(id: string): Rect[] {
@@ -401,13 +529,6 @@ export default class TetrisPage extends Mixins(BaseMixin) {
         if (spot) this.saveWidget(id, { x: spot.x / this.viewportWidth, y: spot.y / this.viewportHeight })
     }
 
-    cycleSize(id: string): void {
-        const widget = this.layout.detached.find((item) => item.id === id)
-        if (!widget) return
-
-        this.saveWidget(id, { size: SIZES[(SIZES.indexOf(widget.size) + 1) % SIZES.length] })
-    }
-
     pickWidgetSub(id: string, sub: string): void {
         this.saveWidget(id, { sub })
     }
@@ -418,15 +539,24 @@ export default class TetrisPage extends Mixins(BaseMixin) {
         })
     }
 
-    detachRubrique(id: string): void {
+    /**
+     * Detaches a section in the background, near where it was (the sub-menu it came from), else on the right.
+     * A section already detached shows the new sub-menu at its place.
+     */
+    detachRubrique(id: string, subId?: string, near?: { x: number; y: number }): void {
         const rubrique = RUBRIQUES.find((item) => item.id === id)
-        if (!rubrique || this.detachedIds.includes(id)) return
+        if (!rubrique) return
 
-        const sub = this.layout.subs[id] ?? rubrique.subs[0].id
+        const sub = subId ?? this.layout.subs[id] ?? rubrique.subs[0].id
+        if (this.detachedIds.includes(id)) {
+            this.saveWidget(id, { sub })
+            return
+        }
+
         const wanted: Rect = {
-            x: this.viewportWidth * 0.72,
-            y: HEADER_SPACE + 20,
-            w: this.widgetWidth('s'),
+            x: near?.x ?? this.viewportWidth * 0.72,
+            y: near?.y ?? HEADER_SPACE + 20,
+            w: this.widgetWidth(WIDGET_DEFAULT_WIDTH),
             h: DEFAULT_WIDGET_HEIGHT,
         }
         const spot = findFreeSpot(wanted, [...this.obstacles, ...Object.values(this.placed)], this.bounds) ?? wanted
@@ -438,10 +568,26 @@ export default class TetrisPage extends Mixins(BaseMixin) {
                 sub,
                 x: spot.x / this.viewportWidth,
                 y: spot.y / this.viewportHeight,
-                size: 's',
+                w: WIDGET_DEFAULT_WIDTH,
+                h: 0,
             })
         })
         if (this.sheet === id) this.sheet = null
+    }
+
+    /** ↗ in a sub-menu of the home page */
+    detachFromPop(payload: { rubrique: string; sub: string; rect: DOMRect }): void {
+        this.detachRubrique(payload.rubrique, payload.sub, { x: payload.rect.left, y: payload.rect.top })
+    }
+
+    /** ⤢ in a sub-menu of the home page: the same sub-menu as a large panel */
+    openLarge(payload: { rubrique: string; sub: string }): void {
+        const key = `${payload.rubrique}/${payload.sub}`
+        this.largeOverride = { ...this.largeOverride, [key]: true }
+        updateLayout((layout) => {
+            layout.subs = { ...layout.subs, [payload.rubrique]: payload.sub }
+        })
+        this.sheet = payload.rubrique
     }
 
     openSheet(id: string | null): void {
@@ -501,6 +647,30 @@ export default class TetrisPage extends Mixins(BaseMixin) {
 .tetris-page__main {
     position: relative;
     z-index: 1;
+}
+
+.tetris-page__main--front {
+    z-index: 6;
+}
+
+.tetris-page__guide-x,
+.tetris-page__guide-y {
+    position: fixed;
+    pointer-events: none !important;
+    background: rgba(255, 176, 31, 0.7);
+    box-shadow: 0 0 8px rgba(255, 176, 31, 0.8);
+}
+
+.tetris-page__guide-x {
+    top: 0;
+    bottom: 0;
+    width: 1px;
+}
+
+.tetris-page__guide-y {
+    left: 0;
+    right: 0;
+    height: 1px;
 }
 
 .tetris-page__widgets {

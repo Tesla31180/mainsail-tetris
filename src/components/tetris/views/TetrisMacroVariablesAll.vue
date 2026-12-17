@@ -67,7 +67,7 @@ export default class TetrisMacroVariablesAll extends Mixins(TetrisMixin) {
 }
 
 .tetris-allvars__name {
-    color: #d4ff00 !important;
+    color: #ffb01f !important;
     margin-bottom: 6px;
 }
 
@@ -77,13 +77,13 @@ export default class TetrisMacroVariablesAll extends Mixins(TetrisMixin) {
     gap: 12px;
     padding: 4px 0;
     font-size: 13px;
-    border-bottom: 1px solid rgba(240, 238, 227, 0.06);
+    border-bottom: 1px solid rgba(243, 235, 221, 0.06);
 }
 
 .tetris-allvars__value {
     text-transform: none !important;
     letter-spacing: 0.02em !important;
-    color: #f0eee3 !important;
+    color: #f3ebdd !important;
     text-align: right;
     word-break: break-all;
 }

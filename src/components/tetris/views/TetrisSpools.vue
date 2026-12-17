@@ -7,7 +7,7 @@
                 class="card tetris-spools__card"
                 :class="{ 'tetris-spools__card--on': tool.active }">
                 <div class="tetris-spools__head">
-                    <span class="mono" :style="{ color: tool.active ? '#D4FF00' : '#9C9B8C' }">
+                    <span class="mono" :style="{ color: tool.active ? '#FFB01F' : '#A89B85' }">
                         {{ tool.tool }} · {{ tool.active ? 'actif' : 'en attente' }}
                     </span>
                     <span
@@ -71,7 +71,7 @@ export default class TetrisSpools extends Mixins(TetrisMixin) {
 }
 
 .tetris-spools__card--on {
-    border-color: rgba(212, 255, 0, 0.4);
+    border-color: rgba(255, 176, 31, 0.4);
 }
 
 .tetris-spools__head {
@@ -84,7 +84,7 @@ export default class TetrisSpools extends Mixins(TetrisMixin) {
     width: 22px;
     height: 22px;
     border-radius: 50%;
-    border: 2px solid rgba(240, 238, 227, 0.3);
+    border: 2px solid rgba(243, 235, 221, 0.3);
 }
 
 .tetris-spools__material {

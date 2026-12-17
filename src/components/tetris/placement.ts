@@ -116,3 +116,59 @@ export function nextFreeSpot(current: Rect, obstacles: Rect[], bounds: Rect): Re
 
     return null
 }
+
+export const SNAP_DISTANCE = 12
+
+export interface Snapped {
+    x: number
+    y: number
+    /** guide lines to draw: vertical lines at these x, horizontal lines at these y */
+    guidesX: number[]
+    guidesY: number[]
+}
+
+/**
+ * Magnet for the detached sections: while dragged, a section sticks to the window edges and to the other
+ * sections (edges aligned, or side by side with the usual gap) when it comes within SNAP_DISTANCE.
+ */
+export function snapRect(rect: Rect, others: Rect[], bounds: Rect, distance = SNAP_DISTANCE): Snapped {
+    const xs: { at: number; guide: number }[] = [
+        { at: bounds.x, guide: bounds.x },
+        { at: bounds.x + bounds.w - rect.w, guide: bounds.x + bounds.w },
+    ]
+    const ys: { at: number; guide: number }[] = [
+        { at: bounds.y, guide: bounds.y },
+        { at: bounds.y + bounds.h - rect.h, guide: bounds.y + bounds.h },
+    ]
+
+    others.forEach((o) => {
+        xs.push(
+            { at: o.x, guide: o.x },
+            { at: o.x + o.w - rect.w, guide: o.x + o.w },
+            { at: o.x + o.w + PLACEMENT_GAP, guide: o.x + o.w + PLACEMENT_GAP / 2 },
+            { at: o.x - rect.w - PLACEMENT_GAP, guide: o.x - PLACEMENT_GAP / 2 }
+        )
+        ys.push(
+            { at: o.y, guide: o.y },
+            { at: o.y + o.h - rect.h, guide: o.y + o.h },
+            { at: o.y + o.h + PLACEMENT_GAP, guide: o.y + o.h + PLACEMENT_GAP / 2 },
+            { at: o.y - rect.h - PLACEMENT_GAP, guide: o.y - PLACEMENT_GAP / 2 }
+        )
+    })
+
+    const nearest = (value: number, options: { at: number; guide: number }[]) =>
+        options
+            .map((option) => ({ ...option, d: Math.abs(option.at - value) }))
+            .filter((option) => option.d <= distance)
+            .sort((a, b) => a.d - b.d)[0]
+
+    const sx = nearest(rect.x, xs)
+    const sy = nearest(rect.y, ys)
+
+    return {
+        x: sx ? sx.at : rect.x,
+        y: sy ? sy.at : rect.y,
+        guidesX: sx ? [sx.guide] : [],
+        guidesY: sy ? [sy.guide] : [],
+    }
+}

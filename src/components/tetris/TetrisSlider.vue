@@ -92,7 +92,7 @@ export default class TetrisSlider extends Vue {
     get railStyle(): Record<string, string> {
         if (this.kind === 'temp') return { background: HEAT_GRADIENT, opacity: this.readonly ? '.6' : '1' }
 
-        return { background: 'rgba(240,238,227,.12)' }
+        return { background: 'rgba(243, 235, 221,.12)' }
     }
 
     get valueText(): string {
@@ -179,8 +179,8 @@ export default class TetrisSlider extends Vue {
 <style scoped>
 .tetris-slider {
     padding: 12px 14px;
-    background: rgba(240, 238, 227, 0.04);
-    border-color: rgba(240, 238, 227, 0.06);
+    background: rgba(243, 235, 221, 0.04);
+    border-color: rgba(243, 235, 221, 0.06);
 }
 
 .tetris-slider__head {
@@ -243,7 +243,7 @@ export default class TetrisSlider extends Vue {
 }
 
 .tetris-slider__fill {
-    background: #d4ff00;
+    background: #ffb01f;
 }
 
 .tetris-slider__mark {
@@ -253,7 +253,7 @@ export default class TetrisSlider extends Vue {
     height: 18px;
     margin-left: -1px;
     border-radius: 1px;
-    background: #f0eee3;
+    background: #f3ebdd;
     opacity: 0.75;
     transition: left 0.6s;
 }
@@ -265,15 +265,15 @@ export default class TetrisSlider extends Vue {
     height: 18px;
     margin-left: -9px;
     border-radius: 50%;
-    background: #f0eee3;
-    border: 3px solid #0e0f0a;
-    box-shadow: 0 0 0 2px #d4ff00;
+    background: #f3ebdd;
+    border: 3px solid #1a1206;
+    box-shadow: 0 0 0 2px #ffb01f;
     pointer-events: none;
 }
 
 .tetris-slider__track:focus-visible .tetris-slider__thumb {
     box-shadow:
-        0 0 0 2px #d4ff00,
-        0 0 0 6px rgba(212, 255, 0, 0.3);
+        0 0 0 2px #ffb01f,
+        0 0 0 6px rgba(255, 176, 31, 0.3);
 }
 </style>

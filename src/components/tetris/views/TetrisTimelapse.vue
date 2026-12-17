@@ -351,7 +351,7 @@ export default class TetrisTimelapse extends Mixins(TetrisMixin) {
     height: 52px;
     border-radius: 10px;
     overflow: hidden;
-    background: #0b0c09;
+    background: #0c0a07;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -391,7 +391,7 @@ export default class TetrisTimelapse extends Mixins(TetrisMixin) {
 }
 
 .tetris-tl__title {
-    color: #d4ff00 !important;
+    color: #ffb01f !important;
     margin-bottom: 6px;
 }
 
@@ -401,7 +401,7 @@ export default class TetrisTimelapse extends Mixins(TetrisMixin) {
     align-items: center;
     gap: 12px;
     padding: 9px 0;
-    border-bottom: 1px solid rgba(240, 238, 227, 0.06);
+    border-bottom: 1px solid rgba(243, 235, 221, 0.06);
 }
 
 .tetris-tl__setting .note {

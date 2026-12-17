@@ -3,22 +3,25 @@
  * Tetris is a French-only skin of Mainsail (see tetris/README.md), its texts are written in French.
  */
 
-export const YELLOW = '#D4FF00'
-export const ORANGE = '#FF8A1F'
+/** Accent: the D line of a low-pressure sodium lamp (589 nm) */
+export const YELLOW = '#FFB01F'
+export const SODIUM_CORE = '#FFD27A'
+export const AMBER = '#F08A00'
+export const ORANGE = '#FF5E1A'
 export const PAUSE_ORANGE = '#FF8A3D'
-export const OFF_WHITE = '#F0EEE3'
-export const MUTED = '#9C9B8C'
-export const INK = '#0E0F0A'
+export const OFF_WHITE = '#F3EBDD'
+export const MUTED = '#A89B85'
+export const INK = '#1A1206'
 export const SERIE_BLUE = '#9AA9FF'
 
-/** Temperature gradient: slate (cold) → sage → acid yellow → orange (very hot) */
+/** Temperature gradient: slate (cold) → warm grey → sodium → ember (very hot) */
 const HEAT_STOPS: [number, [number, number, number]][] = [
     [0, [91, 107, 140]],
-    [0.45, [167, 184, 154]],
-    [0.75, [212, 255, 0]],
-    [1, [255, 138, 31]],
+    [0.45, [154, 143, 120]],
+    [0.75, [255, 176, 31]],
+    [1, [255, 94, 26]],
 ]
-export const HEAT_GRADIENT = 'linear-gradient(90deg,#5B6B8C 0%,#A7B89A 45%,#D4FF00 75%,#FF8A1F 100%)'
+export const HEAT_GRADIENT = 'linear-gradient(90deg,#5B6B8C 0%,#9A8F78 45%,#FFB01F 75%,#FF5E1A 100%)'
 
 export function heat(t: number): string {
     const k0 = Math.max(0, Math.min(1, t))
@@ -31,7 +34,7 @@ export function heat(t: number): string {
         return 'rgb(' + ca.map((v, j) => Math.round(v + (cb[j] - v) * k)).join(',') + ')'
     }
 
-    return 'rgb(255,138,31)'
+    return 'rgb(255,94,26)'
 }
 
 /** Position of a value between lo and hi, as a CSS percentage */
@@ -42,7 +45,7 @@ export function pct(value: number, lo: number, hi: number): string {
 
 /** Commands refused while a print is running (buttons are greyed out, the console refuses them) */
 export const PRINT_GUARD =
-    /^(FLASH_|FIRMWARE_RESTART|RESTART|SHUTDOWN|G28|BED_MESH_CALIBRATE|PROBE|NETTOYAGE_|UNLOAD_|CLEAN_NOZZLE|AXIS_TWIST_COMPENSATION|SAVE_CONFIG|SCREWS_TILT|Z_TILT|QUAD_GANTRY|DELTA_CALIBRATE|SHAPER_CALIBRATE|TEST_RESONANCES|T0$|T1$|TOOL_T|RP2040_LOAD|RP2040_UNLOAD)/
+    /^(FLASH_|FIRMWARE_RESTART|RESTART|SHUTDOWN|G28|BED_MESH_CALIBRATE|PROBE|NETTOYAGE_|UNLOAD_|CLEAN_NOZZLE|AXIS_TWIST_COMPENSATION|SAVE_CONFIG|SCREWS_TILT|Z_TILT|QUAD_GANTRY|DELTA_CALIBRATE|SHAPER_CALIBRATE|TEST_RESONANCES|PID_CALIBRATE|T0$|T1$|TOOL_T|RP2040_LOAD|RP2040_UNLOAD)/
 
 export function commandName(script: string): string {
     return script.trim().split(/\s+/)[0]?.toUpperCase() ?? ''

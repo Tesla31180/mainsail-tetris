@@ -325,7 +325,7 @@ export default class TetrisMacros extends Mixins(TetrisMixin) {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    border-color: rgba(212, 255, 0, 0.3);
+    border-color: rgba(255, 176, 31, 0.3);
     overflow-y: auto;
 }
 
@@ -355,7 +355,7 @@ export default class TetrisMacros extends Mixins(TetrisMixin) {
 }
 
 .tetris-macros__param-name {
-    color: #f0eee3 !important;
+    color: #f3ebdd !important;
     word-break: break-all;
 }
 
@@ -376,15 +376,15 @@ export default class TetrisMacros extends Mixins(TetrisMixin) {
     gap: 10px;
     font-size: 13px;
     padding: 4px 0;
-    border-bottom: 1px solid rgba(240, 238, 227, 0.06);
+    border-bottom: 1px solid rgba(243, 235, 221, 0.06);
 }
 
 .tetris-macros__command {
     display: block;
     padding: 10px 12px;
     border-radius: 12px;
-    background: rgba(5, 6, 4, 0.6);
-    color: #f0eee3;
+    background: rgba(5, 4, 2, 0.6);
+    color: #f3ebdd;
     font:
         400 12.5px/1.5 'JetBrains Mono Variable',
         monospace;

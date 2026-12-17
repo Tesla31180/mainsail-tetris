@@ -171,7 +171,7 @@ export default class TetrisMesh extends Mixins(TetrisMixin) {
     align-items: center;
     justify-content: center;
     border-radius: 16px;
-    border: 1px dashed rgba(240, 238, 227, 0.16);
+    border: 1px dashed rgba(243, 235, 221, 0.16);
 }
 
 .tetris-mesh__side {

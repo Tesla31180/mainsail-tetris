@@ -29,6 +29,9 @@
         <tetris-console-help v-else-if="sub.view === 'console-help'" />
         <tetris-webcam v-else-if="sub.view === 'webcam'" :compact="compact" />
         <tetris-timelapse v-else-if="sub.view === 'timelapse'" :compact="compact" />
+        <tetris-print-state v-else-if="sub.view === 'print-state'" />
+        <tetris-toolhead v-else-if="sub.view === 'toolhead'" />
+        <tetris-extrude v-else-if="sub.view === 'extrude'" />
     </div>
 </template>
 
@@ -61,8 +64,11 @@ import TetrisConsole from '@/components/tetris/views/TetrisConsole.vue'
 import TetrisConsoleHelp from '@/components/tetris/views/TetrisConsoleHelp.vue'
 import TetrisWebcam from '@/components/tetris/views/TetrisWebcam.vue'
 import TetrisTimelapse from '@/components/tetris/views/TetrisTimelapse.vue'
+import TetrisPrintState from '@/components/tetris/views/TetrisPrintState.vue'
+import TetrisToolhead from '@/components/tetris/views/TetrisToolhead.vue'
+import TetrisExtrude from '@/components/tetris/views/TetrisExtrude.vue'
 
-/** Content of a sub-menu, shared by the panel and the detached sections */
+/** Content of a sub-menu, shared by the sub-menus of the home page, the panels and the detached sections */
 @Component({
     components: {
         TetrisActions,
@@ -91,6 +97,9 @@ import TetrisTimelapse from '@/components/tetris/views/TetrisTimelapse.vue'
         TetrisConsoleHelp,
         TetrisWebcam,
         TetrisTimelapse,
+        TetrisPrintState,
+        TetrisToolhead,
+        TetrisExtrude,
     },
 })
 export default class TetrisView extends Vue {

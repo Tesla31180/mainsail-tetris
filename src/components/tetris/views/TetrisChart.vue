@@ -95,7 +95,7 @@ import { formatClock, formatNumber, ORANGE, SERIE_BLUE, YELLOW } from '@/compone
 
 const MAX_POINTS = 300
 const MINUTE = 60 * 1000
-const SERIE_COLORS = [YELLOW, SERIE_BLUE, '#A7B89A', ORANGE]
+const SERIE_COLORS = [YELLOW, SERIE_BLUE, '#9A8F78', ORANGE]
 
 type RangeId = '10' | '30' | '60' | 'all'
 
@@ -302,7 +302,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     gridStyle(tick: number): Record<string, string> {
         return {
             top: this.yPct(tick),
-            borderTopColor: tick === this.bounds[0] ? 'rgba(240,238,227,.16)' : 'rgba(240,238,227,.06)',
+            borderTopColor: tick === this.bounds[0] ? 'rgba(243, 235, 221,.16)' : 'rgba(243, 235, 221,.06)',
         }
     }
 
@@ -409,7 +409,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
 .tetris-chart__live {
     font-size: 13px;
     margin-left: 4px;
-    color: #f0eee3;
+    color: #f3ebdd;
 }
 
 .tetris-chart__box {
@@ -451,7 +451,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     font:
         600 11px 'Urbanist Variable',
         sans-serif;
-    color: #f0eee3;
+    color: #f3ebdd;
     display: flex;
     align-items: center;
     gap: 5px;
@@ -464,7 +464,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     top: 0;
     bottom: 0;
     width: 1px;
-    background: rgba(240, 238, 227, 0.35);
+    background: rgba(243, 235, 221, 0.35);
     pointer-events: none;
 }
 
@@ -475,7 +475,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     margin: -5px 0 0 -5px;
     border-radius: 50%;
     pointer-events: none;
-    box-shadow: 0 0 0 2px #12130e;
+    box-shadow: 0 0 0 2px #17110a;
 }
 
 .tetris-chart__tip {
@@ -484,14 +484,14 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     white-space: nowrap;
     padding: 9px 12px;
     border-radius: 12px;
-    background: rgba(14, 15, 10, 0.92);
-    border: 1px solid rgba(240, 238, 227, 0.14);
+    background: rgba(20, 15, 8, 0.92);
+    border: 1px solid rgba(243, 235, 221, 0.14);
     pointer-events: none;
 }
 
 .tetris-chart__tip-time {
     font-size: 10px;
-    color: #d4ff00;
+    color: #ffb01f;
 }
 
 .tetris-chart__tip-line {

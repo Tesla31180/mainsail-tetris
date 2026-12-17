@@ -6,14 +6,14 @@
  */
 
 .tetris-skin {
-    --ts-yellow: #d4ff00;
-    --ts-white: #f0eee3;
-    --ts-soft: #c9c7b8;
-    --ts-muted: #9c9b8c;
-    --ts-ink: #0e0f0a;
+    --ts-yellow: #ffb01f;
+    --ts-white: #f3ebdd;
+    --ts-soft: #d8cdb9;
+    --ts-muted: #a89b85;
+    --ts-ink: #1a1206;
     --ts-panel: #15170f;
     --ts-panel-2: #1c1e15;
-    --ts-line: rgba(240, 238, 227, 0.1);
+    --ts-line: rgba(243, 235, 221, 0.1);
     --ts-font-text: 'Urbanist Variable', sans-serif;
     --ts-font-mono: 'JetBrains Mono Variable', monospace;
     --ts-font-title: 'Big Shoulders Display', sans-serif;
@@ -22,7 +22,7 @@
 /* Base: background of the application under the Tetris page */
 .tetris-skin.theme--dark.v-application,
 .tetris-skin.v-application {
-    background: #07080a;
+    background: #060508;
     font-family: var(--ts-font-text);
 }
 
@@ -50,7 +50,7 @@
 
 /* Overlays */
 .tetris-skin .v-overlay__scrim {
-    background-color: #050604 !important;
+    background-color: #050402 !important;
 }
 
 .tetris-skin .v-overlay--active .v-overlay__scrim {
@@ -128,7 +128,7 @@
 }
 
 .tetris-skin .v-btn--outlined {
-    border-color: rgba(240, 238, 227, 0.22);
+    border-color: rgba(243, 235, 221, 0.22);
 }
 
 .tetris-skin .v-btn--icon .v-icon {
@@ -144,7 +144,7 @@
 }
 
 .tetris-skin .v-text-field--outlined fieldset {
-    border-color: rgba(240, 238, 227, 0.18);
+    border-color: rgba(243, 235, 221, 0.18);
     border-radius: 14px;
 }
 
@@ -242,7 +242,7 @@
 
 .tetris-skin .editor-dialog .cm-activeLine,
 .tetris-skin .editor-dialog .cm-activeLineGutter {
-    background: rgba(212, 255, 0, 0.05) !important;
+    background: rgba(255, 176, 31, 0.05) !important;
 }
 
 .tetris-skin .editor-dialog .cm-cursor {
@@ -251,7 +251,7 @@
 
 .tetris-skin .editor-dialog .cm-selectionBackground,
 .tetris-skin .editor-dialog .cm-focused .cm-selectionBackground {
-    background: rgba(212, 255, 0, 0.18) !important;
+    background: rgba(255, 176, 31, 0.18) !important;
 }
 
 .tetris-skin .editor-dialog .structure-sidebar {
@@ -266,7 +266,7 @@
 }
 
 .tetris-skin ::-webkit-scrollbar-thumb {
-    background: rgba(240, 238, 227, 0.16);
+    background: rgba(243, 235, 221, 0.16);
     border-radius: 8px;
 }
 
@@ -283,7 +283,7 @@
 
 /* Tooltips */
 .tetris-skin .v-tooltip__content {
-    background: rgba(14, 15, 10, 0.95);
+    background: rgba(20, 15, 8, 0.95);
     color: var(--ts-white);
     border-radius: 10px;
     font-family: var(--ts-font-text);

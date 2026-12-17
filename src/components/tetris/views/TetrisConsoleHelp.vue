@@ -81,17 +81,17 @@ export default class TetrisConsoleHelp extends Mixins(TetrisMixin) {
     border-radius: 10px;
     background: transparent;
     border: none;
-    color: #c9c7b8;
+    color: #d8cdb9;
     cursor: pointer;
 }
 
 .tetris-help__item:hover,
 .tetris-help__item:focus-visible {
-    background: rgba(212, 255, 0, 0.06);
+    background: rgba(255, 176, 31, 0.06);
 }
 
 .tetris-help__cmd {
-    color: #d4ff00 !important;
+    color: #ffb01f !important;
     text-transform: none !important;
 }
 

@@ -99,8 +99,8 @@ export default class TetrisWebcam extends Mixins(TetrisMixin) {
     position: relative;
     border-radius: 18px;
     overflow: hidden;
-    background: #0b0c09;
-    border: 1px solid rgba(240, 238, 227, 0.08);
+    background: #0c0a07;
+    border: 1px solid rgba(243, 235, 221, 0.08);
     min-height: 180px;
     display: flex;
     align-items: center;
@@ -133,7 +133,7 @@ export default class TetrisWebcam extends Mixins(TetrisMixin) {
 }
 
 .tetris-cam__hud-text {
-    color: #f0eee3 !important;
+    color: #f3ebdd !important;
 }
 
 .tetris-cam__hud-bottom {
@@ -145,12 +145,12 @@ export default class TetrisWebcam extends Mixins(TetrisMixin) {
     align-items: center;
     padding: 6px 12px;
     border-radius: 12px;
-    background: rgba(5, 6, 4, 0.65);
+    background: rgba(5, 4, 2, 0.65);
 }
 
 .tetris-cam__pct {
     font-size: 22px;
-    color: #d4ff00;
+    color: #ffb01f;
 }
 
 .tetris-cam__side {
@@ -164,7 +164,7 @@ export default class TetrisWebcam extends Mixins(TetrisMixin) {
     justify-content: space-between;
     align-items: center;
     text-align: left;
-    color: #f0eee3;
+    color: #f3ebdd;
     cursor: pointer;
 }
 
@@ -174,10 +174,10 @@ export default class TetrisWebcam extends Mixins(TetrisMixin) {
 }
 
 .tetris-cam__item--on {
-    border-color: rgba(212, 255, 0, 0.35);
+    border-color: rgba(255, 176, 31, 0.35);
 }
 
 .tetris-cam__item--on .mono {
-    color: #d4ff00 !important;
+    color: #ffb01f !important;
 }
 </style>

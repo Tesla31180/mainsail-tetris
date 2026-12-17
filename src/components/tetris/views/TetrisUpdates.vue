@@ -142,7 +142,7 @@ export default class TetrisUpdates extends Mixins(TetrisMixin) {
 }
 
 .tetris-updates__title {
-    color: #d4ff00 !important;
+    color: #ffb01f !important;
 }
 
 .tetris-updates__title--block {

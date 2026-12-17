@@ -1,12 +1,12 @@
 /* Tetris: global styles of the Tetris page, all scoped under .tetris */
 
 .tetris {
-    --t-yellow: #d4ff00;
-    --t-white: #f0eee3;
-    --t-muted: #9c9b8c;
-    --t-soft: #c9c7b8;
-    --t-ink: #0e0f0a;
-    --t-dim: #6e6c5c;
+    --t-yellow: #ffb01f;
+    --t-white: #f3ebdd;
+    --t-muted: #a89b85;
+    --t-soft: #d8cdb9;
+    --t-ink: #1a1206;
+    --t-dim: #7d7262;
     --t-font-title: 'Big Shoulders Display', sans-serif;
     --t-font-dot: 'Doto Variable', monospace;
     --t-font-mono: 'JetBrains Mono Variable', monospace;
@@ -15,7 +15,7 @@
     position: relative;
     min-height: 100vh;
     overflow: hidden;
-    background: linear-gradient(180deg, #07080a 0%, #0f110d 28%, #22241b 58%, #4a4a3d 82%, #6e6c5c 100%);
+    background: linear-gradient(180deg, #060508 0%, #0d0a06 28%, #1e160b 58%, #3f2c12 82%, #7d7262 100%);
     color: var(--t-white);
     font-family: var(--t-font-text);
     font-size: 15px;
@@ -77,9 +77,9 @@
     gap: 10px;
     min-height: 48px;
     padding: 0 16px;
-    border: 1px solid rgba(240, 238, 227, 0.07);
+    border: 1px solid rgba(243, 235, 221, 0.07);
     border-radius: 14px;
-    background: rgba(240, 238, 227, 0.05);
+    background: rgba(243, 235, 221, 0.05);
     color: var(--t-white);
     font: 500 15px var(--t-font-text);
     cursor: pointer;
@@ -95,8 +95,8 @@
 }
 
 .tetris .act:hover:not(:disabled) {
-    background: rgba(240, 238, 227, 0.1);
-    border-color: rgba(212, 255, 0, 0.3);
+    background: rgba(243, 235, 221, 0.1);
+    border-color: rgba(255, 176, 31, 0.3);
 }
 
 .tetris .act--primary {
@@ -107,7 +107,7 @@
 }
 
 .tetris .act--primary .mono {
-    color: #3a392f;
+    color: #4a3413;
 }
 
 .tetris .act--primary:hover:not(:disabled) {
@@ -129,7 +129,7 @@
     height: 30px;
     flex: none;
     border-radius: 50%;
-    border: 1px solid rgba(240, 238, 227, 0.18);
+    border: 1px solid rgba(243, 235, 221, 0.18);
     background: transparent;
     color: var(--t-white);
     font: 500 17px var(--t-font-text);
@@ -149,7 +149,7 @@
     height: 26px;
     padding: 0 10px;
     border-radius: 999px;
-    border: 1px solid rgba(240, 238, 227, 0.14);
+    border: 1px solid rgba(243, 235, 221, 0.14);
     background: transparent;
     color: var(--t-soft);
     font: 500 10px var(--t-font-mono);
@@ -176,8 +176,8 @@
 .tetris .card {
     padding: 16px;
     border-radius: 16px;
-    background: rgba(240, 238, 227, 0.05);
-    border: 1px solid rgba(240, 238, 227, 0.07);
+    background: rgba(243, 235, 221, 0.05);
+    border: 1px solid rgba(243, 235, 221, 0.07);
 }
 
 .tetris .grid-actions {
@@ -207,8 +207,8 @@
     height: 48px;
     padding: 0 14px;
     border-radius: 14px;
-    border: 1px solid rgba(240, 238, 227, 0.12);
-    background: rgba(240, 238, 227, 0.04);
+    border: 1px solid rgba(243, 235, 221, 0.12);
+    background: rgba(243, 235, 221, 0.04);
     color: var(--t-white);
     font: 500 15px var(--t-font-mono);
     outline: none;
@@ -221,7 +221,7 @@
 .tetris .scroll {
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: rgba(240, 238, 227, 0.2) transparent;
+    scrollbar-color: rgba(243, 235, 221, 0.2) transparent;
 }
 
 @keyframes tetris-sheet {
@@ -264,7 +264,7 @@
     border-radius: 999px;
     border: none;
     padding: 0;
-    background: rgba(240, 238, 227, 0.14);
+    background: rgba(243, 235, 221, 0.14);
     cursor: pointer;
     transition: background 0.25s;
 }
@@ -276,7 +276,7 @@
     width: 16px;
     height: 16px;
     border-radius: 50%;
-    background: #c9c7b8;
+    background: #d8cdb9;
     transition: left 0.25s;
 }
 
@@ -302,7 +302,7 @@
     text-transform: uppercase;
     color: var(--t-muted);
     padding: 8px 10px;
-    border-bottom: 1px solid rgba(240, 238, 227, 0.1);
+    border-bottom: 1px solid rgba(243, 235, 221, 0.1);
     white-space: nowrap;
 }
 
@@ -319,7 +319,7 @@
 
 .tetris .tbl td {
     padding: 8px 10px;
-    border-bottom: 1px solid rgba(240, 238, 227, 0.06);
+    border-bottom: 1px solid rgba(243, 235, 221, 0.06);
     vertical-align: middle;
 }
 
@@ -328,18 +328,18 @@
 }
 
 .tetris .tbl tbody tr:hover td {
-    background: rgba(240, 238, 227, 0.04);
+    background: rgba(243, 235, 221, 0.04);
 }
 
 .tetris .tbl tr.sel td {
-    background: rgba(212, 255, 0, 0.07);
+    background: rgba(255, 176, 31, 0.07);
 }
 
 .tetris .bar {
     position: relative;
     height: 6px;
     border-radius: 6px;
-    background: rgba(240, 238, 227, 0.12);
+    background: rgba(243, 235, 221, 0.12);
     overflow: hidden;
 }
 

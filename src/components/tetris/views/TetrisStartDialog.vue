@@ -186,15 +186,15 @@ export default class TetrisStartDialog extends Mixins(TetrisMixin) {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(5, 6, 4, 0.62);
+    background: rgba(5, 4, 2, 0.62);
     backdrop-filter: blur(6px);
 }
 
 .tetris-start__box {
     width: min(640px, 92vw);
     border-radius: 28px;
-    background: rgba(16, 17, 12, 0.96);
-    border: 1px solid rgba(212, 255, 0, 0.3);
+    background: rgba(22, 16, 8, 0.96);
+    border: 1px solid rgba(255, 176, 31, 0.3);
     overflow: hidden;
     box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
     animation: tetris-sheet 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -210,7 +210,7 @@ export default class TetrisStartDialog extends Mixins(TetrisMixin) {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: radial-gradient(circle at 50% 40%, rgba(212, 255, 0, 0.1), rgba(5, 6, 4, 0.7));
+    background: radial-gradient(circle at 50% 40%, rgba(255, 176, 31, 0.1), rgba(5, 4, 2, 0.7));
 }
 
 .tetris-start__thumb img {
@@ -226,7 +226,7 @@ export default class TetrisStartDialog extends Mixins(TetrisMixin) {
 }
 
 .tetris-start__kicker {
-    color: #d4ff00 !important;
+    color: #ffb01f !important;
 }
 
 .tetris-start__name {
@@ -260,7 +260,7 @@ export default class TetrisStartDialog extends Mixins(TetrisMixin) {
     align-items: center;
     gap: 12px;
     padding-top: 6px;
-    border-top: 1px solid rgba(240, 238, 227, 0.07);
+    border-top: 1px solid rgba(243, 235, 221, 0.07);
 }
 
 .tetris-start__option b {
@@ -273,7 +273,7 @@ export default class TetrisStartDialog extends Mixins(TetrisMixin) {
     justify-content: flex-end;
     gap: 8px;
     padding: 14px 18px;
-    border-top: 1px solid rgba(240, 238, 227, 0.07);
+    border-top: 1px solid rgba(243, 235, 221, 0.07);
 }
 
 .tetris-start__actions .act {

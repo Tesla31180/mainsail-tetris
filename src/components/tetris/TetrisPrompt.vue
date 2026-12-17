@@ -77,7 +77,7 @@ export default class TetrisPrompt extends Vue {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: rgba(5, 6, 4, 0.55);
+    background: rgba(5, 4, 2, 0.55);
     backdrop-filter: blur(4px);
 }
 
@@ -88,13 +88,13 @@ export default class TetrisPrompt extends Vue {
     gap: 14px;
     padding: 20px;
     border-radius: 22px;
-    background: rgba(16, 17, 12, 0.97);
-    border: 1px solid rgba(212, 255, 0, 0.3);
+    background: rgba(22, 16, 8, 0.97);
+    border: 1px solid rgba(255, 176, 31, 0.3);
     animation: tetris-sheet 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .tetris-prompt__title {
-    color: #d4ff00 !important;
+    color: #ffb01f !important;
 }
 
 .tetris-prompt__input {

@@ -450,7 +450,7 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
     border: none;
     padding: 0;
     cursor: pointer;
-    color: #d4ff00 !important;
+    color: #ffb01f !important;
 }
 
 .tetris-files__spacer {
@@ -468,7 +468,7 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
     min-height: 0;
     overflow: auto;
     border-radius: 16px;
-    border: 1px solid rgba(240, 238, 227, 0.07);
+    border: 1px solid rgba(243, 235, 221, 0.07);
 }
 
 .tetris-files__name {
@@ -483,7 +483,7 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
     height: 36px;
     border-radius: 8px;
     object-fit: contain;
-    background: rgba(5, 6, 4, 0.6);
+    background: rgba(5, 4, 2, 0.6);
 }
 
 .tetris-files__icon {
@@ -493,8 +493,8 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
     align-items: center;
     justify-content: center;
     border-radius: 8px;
-    background: rgba(5, 6, 4, 0.6);
-    color: #d4ff00;
+    background: rgba(5, 4, 2, 0.6);
+    color: #ffb01f;
 }
 
 .tetris-files__dur {
@@ -508,15 +508,15 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
     justify-content: center;
     height: 54px;
     border-radius: 16px;
-    border: 1px dashed rgba(212, 255, 0, 0.35);
-    color: #9c9b8c;
+    border: 1px dashed rgba(255, 176, 31, 0.35);
+    color: #a89b85;
     font-size: 13px;
     transition: background 0.25s;
 }
 
 .tetris-files__drop--on {
-    background: rgba(212, 255, 0, 0.1);
-    color: #f0eee3;
+    background: rgba(255, 176, 31, 0.1);
+    color: #f3ebdd;
 }
 
 .tetris-files__detail {
@@ -532,7 +532,7 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: radial-gradient(circle at 50% 40%, rgba(212, 255, 0, 0.08), rgba(5, 6, 4, 0.6));
+    background: radial-gradient(circle at 50% 40%, rgba(255, 176, 31, 0.08), rgba(5, 4, 2, 0.6));
 }
 
 .tetris-files__preview img {

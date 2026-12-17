@@ -409,7 +409,7 @@ export default class TetrisSystem extends Mixins(TetrisMixin) {
 
 .tetris-system__title {
     margin-bottom: 8px;
-    color: #d4ff00 !important;
+    color: #ffb01f !important;
 }
 
 .tetris-system__title-row {
@@ -447,7 +447,7 @@ export default class TetrisSystem extends Mixins(TetrisMixin) {
     align-items: center;
     gap: 10px;
     padding: 8px 0;
-    border-bottom: 1px solid rgba(240, 238, 227, 0.06);
+    border-bottom: 1px solid rgba(243, 235, 221, 0.06);
 }
 
 .tetris-system__limit {

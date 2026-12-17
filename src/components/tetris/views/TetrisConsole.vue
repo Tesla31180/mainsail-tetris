@@ -133,7 +133,7 @@ export default class TetrisConsole extends Mixins(TetrisMixin) {
                     id: event.id,
                     time: formatClock(event.date),
                     text: event.type === 'command' ? `› ${event.message}` : event.message.replace(/^\/\/ ?/, '// '),
-                    color: event.type === 'command' ? YELLOW : isError ? '#FF8A70' : '#C9C7B8',
+                    color: event.type === 'command' ? YELLOW : isError ? '#FF8A70' : '#D8CDB9',
                 }
             })
     }
@@ -200,14 +200,14 @@ export default class TetrisConsole extends Mixins(TetrisMixin) {
     align-items: center;
     gap: 10px;
     padding-bottom: 10px;
-    border-bottom: 1px solid rgba(240, 238, 227, 0.14);
+    border-bottom: 1px solid rgba(243, 235, 221, 0.14);
 }
 
 .tetris-console__prompt {
     font:
         500 14px 'JetBrains Mono Variable',
         monospace;
-    color: #d4ff00;
+    color: #ffb01f;
 }
 
 .tetris-console__input {
@@ -215,7 +215,7 @@ export default class TetrisConsole extends Mixins(TetrisMixin) {
     min-width: 0;
     background: transparent;
     border: none;
-    color: #f0eee3;
+    color: #f3ebdd;
     font:
         13px 'JetBrains Mono Variable',
         monospace;
@@ -227,8 +227,8 @@ export default class TetrisConsole extends Mixins(TetrisMixin) {
     height: 28px;
     border-radius: 50%;
     border: none;
-    background: #d4ff00;
-    color: #0e0f0a !important;
+    background: #ffb01f;
+    color: #1a1206 !important;
     cursor: pointer;
     font-weight: 700;
 }
@@ -259,7 +259,7 @@ export default class TetrisConsole extends Mixins(TetrisMixin) {
 }
 
 .tetris-console__time {
-    color: #6e6c5c;
+    color: #7d7262;
     margin-right: 10px;
 }
 </style>

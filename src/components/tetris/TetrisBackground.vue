@@ -12,8 +12,8 @@
                         viewBox="0 0 100 100">
                         <polygon
                             points="50,3 90.7,26.5 90.7,73.5 50,97 9.3,73.5 9.3,26.5"
-                            :fill="index % 2 ? 'rgba(5,6,4,.10)' : 'none'"
-                            stroke="#050604"
+                            :fill="index % 2 ? 'rgba(5, 4, 2,.10)' : 'none'"
+                            stroke="#050402"
                             stroke-width="1.2" />
                     </svg>
                     <svg class="tetris-bg__ring" style="transform: rotateX(90deg)" viewBox="0 0 100 100">
@@ -22,7 +22,7 @@
                             cy="50"
                             r="46"
                             fill="none"
-                            stroke="#050604"
+                            stroke="#050402"
                             stroke-width=".8"
                             stroke-dasharray="3 4" />
                     </svg>
@@ -97,8 +97,8 @@ export default class TetrisBackground extends Vue {
     margin: -450px 0 0 -750px;
     background: radial-gradient(
         50% 50% at 50% 50%,
-        rgba(236, 233, 214, 0.3) 0%,
-        rgba(200, 198, 176, 0.14) 40%,
+        rgba(255, 176, 31, 0.3) 0%,
+        rgba(240, 138, 0, 0.14) 40%,
         rgba(0, 0, 0, 0) 72%
     );
 }
@@ -148,15 +148,15 @@ export default class TetrisBackground extends Vue {
     top: -135px;
     width: 270px;
     height: 270px;
-    background: rgba(5, 6, 4, 0.62);
-    border: 2px solid #050604;
+    background: rgba(5, 4, 2, 0.62);
+    border: 2px solid #050402;
 }
 
 .tetris-bg__diamond {
     position: absolute;
     width: 18px;
     height: 18px;
-    background: #050604;
+    background: #050402;
     animation-name: tetris-pulse;
     animation-timing-function: ease-in-out;
     animation-iteration-count: infinite;
@@ -167,9 +167,9 @@ export default class TetrisBackground extends Vue {
     inset: 0;
     background: linear-gradient(
         180deg,
-        rgba(10, 11, 8, 0.55) 0%,
-        rgba(30, 31, 24, 0.12) 55%,
-        rgba(120, 118, 100, 0.1) 100%
+        rgba(8, 6, 3, 0.55) 0%,
+        rgba(30, 22, 10, 0.12) 55%,
+        rgba(120, 80, 20, 0.1) 100%
     );
     backdrop-filter: blur(4px);
 }

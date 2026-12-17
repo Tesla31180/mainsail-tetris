@@ -77,7 +77,7 @@
 
 <script lang="ts">
 import { Component, Prop, Vue } from 'vue-property-decorator'
-import { CUSTOMIZE_ICON, HOME_ICON, RUBRIQUES, TetrisRubrique } from '@/components/tetris/rubriques'
+import { CUSTOMIZE_ICON, DOCK_RUBRIQUES, HOME_ICON, TetrisRubrique } from '@/components/tetris/rubriques'
 
 interface DockItem {
     id: string | null
@@ -85,7 +85,7 @@ interface DockItem {
     icon: string
 }
 
-/** Dock at the bottom: Accueil + the sections, and the customise button */
+/** Dock at the bottom: Accueil + Fichiers, Caméra, Courbes, Historique, Console, and the customise button */
 @Component
 export default class TetrisDock extends Vue {
     @Prop({ type: String, default: null }) readonly current!: string | null
@@ -97,7 +97,7 @@ export default class TetrisDock extends Vue {
     customizeIcon = CUSTOMIZE_ICON
 
     get items(): DockItem[] {
-        const rubriques = RUBRIQUES.filter(
+        const rubriques = DOCK_RUBRIQUES.filter(
             (rubrique) => !this.hidden.includes(rubrique.id) && !this.detached.includes(rubrique.id)
         )
 
@@ -105,7 +105,7 @@ export default class TetrisDock extends Vue {
     }
 
     get hiddenItems(): TetrisRubrique[] {
-        return RUBRIQUES.filter((rubrique) => this.hidden.includes(rubrique.id))
+        return DOCK_RUBRIQUES.filter((rubrique) => this.hidden.includes(rubrique.id))
     }
 
     isOn(id: string | null): boolean {
@@ -127,8 +127,8 @@ export default class TetrisDock extends Vue {
     gap: 6px;
     padding: 8px;
     border-radius: 26px;
-    background: rgba(16, 17, 12, 0.6);
-    border: 1px solid rgba(240, 238, 227, 0.1);
+    background: rgba(22, 16, 8, 0.6);
+    border: 1px solid rgba(243, 235, 221, 0.1);
     backdrop-filter: blur(20px);
 }
 
@@ -155,19 +155,19 @@ export default class TetrisDock extends Vue {
     justify-content: center;
     cursor: pointer;
     background: transparent;
-    color: #c9c7b8 !important;
+    color: #d8cdb9 !important;
     transition: all 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .tetris-dock__btn:hover {
     transform: translateY(-6px);
-    color: #f0eee3 !important;
+    color: #f3ebdd !important;
 }
 
 .tetris-dock__btn--on,
 .tetris-dock__btn--on:hover {
-    background: #d4ff00;
-    color: #0e0f0a !important;
+    background: #ffb01f;
+    color: #1a1206 !important;
 }
 
 .tetris-dock__badge {
@@ -178,8 +178,8 @@ export default class TetrisDock extends Vue {
     height: 22px;
     border-radius: 50%;
     border: none;
-    background: #2a2b22;
-    color: #f0eee3 !important;
+    background: #2e2416;
+    color: #f3ebdd !important;
     font:
         700 12px 'Urbanist Variable',
         sans-serif !important;
@@ -193,14 +193,14 @@ export default class TetrisDock extends Vue {
 .tetris-dock__badge--detach {
     right: auto;
     left: -7px;
-    background: #d4ff00;
-    color: #0e0f0a !important;
+    background: #ffb01f;
+    color: #1a1206 !important;
 }
 
 .tetris-dock__sep {
     width: 1px;
     margin: 10px 2px;
-    background: rgba(240, 238, 227, 0.14);
+    background: rgba(243, 235, 221, 0.14);
 }
 
 .tetris-dock__edit {
@@ -211,17 +211,17 @@ export default class TetrisDock extends Vue {
     justify-content: center;
     padding: 10px 16px;
     border-radius: 18px;
-    background: rgba(16, 17, 12, 0.7);
-    border: 1px dashed rgba(212, 255, 0, 0.4);
+    background: rgba(22, 16, 8, 0.7);
+    border: 1px dashed rgba(255, 176, 31, 0.4);
 }
 
 .tetris-dock__edit-title {
-    color: #d4ff00;
+    color: #ffb01f;
 }
 
 .tetris-dock__edit-text {
     font-size: 13px;
-    color: #c9c7b8;
+    color: #d8cdb9;
 }
 
 @keyframes tetris-wiggle {

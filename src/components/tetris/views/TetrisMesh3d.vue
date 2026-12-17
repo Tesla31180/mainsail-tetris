@@ -7,7 +7,7 @@
                     :key="index"
                     :d="poly.d"
                     :fill="poly.color"
-                    stroke="rgba(14,15,10,.55)"
+                    stroke="rgba(20, 15, 8,.55)"
                     stroke-width="1">
                     <title>{{ poly.title }}</title>
                 </path>
@@ -301,8 +301,8 @@ export default class TetrisMesh3d extends Mixins(TetrisMixin) {
     position: relative;
     min-height: 260px;
     border-radius: 18px;
-    background: radial-gradient(circle at 50% 50%, rgba(240, 238, 227, 0.06), rgba(5, 6, 4, 0.55));
-    border: 1px solid rgba(240, 238, 227, 0.07);
+    background: radial-gradient(circle at 50% 50%, rgba(243, 235, 221, 0.06), rgba(5, 4, 2, 0.55));
+    border: 1px solid rgba(243, 235, 221, 0.07);
     overflow: hidden;
     display: flex;
     align-items: center;
@@ -345,7 +345,7 @@ export default class TetrisMesh3d extends Mixins(TetrisMixin) {
     width: 140px;
     height: 6px;
     border-radius: 6px;
-    background: linear-gradient(90deg, #5b6b8c 0%, #a7b89a 45%, #d4ff00 75%, #ff8a1f 100%);
+    background: linear-gradient(90deg, #5b6b8c 0%, #9a8f78 45%, #ffb01f 75%, #ff5e1a 100%);
 }
 
 .tetris-mesh3d__side {
@@ -376,7 +376,7 @@ export default class TetrisMesh3d extends Mixins(TetrisMixin) {
 
 .tetris-mesh3d__relief input {
     flex: 1;
-    accent-color: #d4ff00;
+    accent-color: #ffb01f;
 }
 
 .tetris-mesh3d__relief .dot {

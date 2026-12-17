@@ -1,18 +1,5 @@
 <template>
     <div>
-        <div class="tetris-print__top">
-            <button class="act act--primary" :disabled="!printerIsPrinting" @click="togglePause">
-                {{ isPaused ? 'Reprendre' : 'Pause' }}
-                <span class="mono">{{ isPaused ? 'RESUME' : 'PAUSE' }}</span>
-            </button>
-            <button
-                :class="{ act: true, 'act--confirm': cancelArmed }"
-                :disabled="!printerIsPrinting"
-                @click="cancelPrint">
-                {{ cancelArmed ? 'Confirmer ?' : "Annuler l'impression" }}
-                <span class="mono">{{ cancelArmed ? 'cliquer encore' : 'CANCEL_PRINT' }}</span>
-            </button>
-        </div>
         <div class="tetris-print__rows">
             <tetris-slider
                 label="Vitesse"
@@ -51,17 +38,13 @@ import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import TetrisSlider from '@/components/tetris/TetrisSlider.vue'
 
-const CONFIRM_TIMEOUT = 4000
 const FAN_PWM_MAX = 255
 
-/** Impression › Contrôles: pause / cancel, speed, flow and part fan */
+/** Impression › Vitesse & débit: speed, flow and part fan (pause / cancel are in Impression › Pause) */
 @Component({
     components: { TetrisSlider },
 })
 export default class TetrisPrintControls extends Mixins(TetrisMixin) {
-    cancelArmed = false
-    cancelTimer: ReturnType<typeof setTimeout> | null = null
-
     get speed(): number {
         return Math.round((this.$store.state.printer.gcode_move?.speed_factor ?? 1) * 100)
     }
@@ -76,25 +59,6 @@ export default class TetrisPrintControls extends Mixins(TetrisMixin) {
 
     get fan(): number {
         return Math.round((this.$store.state.printer.fan?.speed ?? 0) * 100)
-    }
-
-    beforeDestroy(): void {
-        if (this.cancelTimer) clearTimeout(this.cancelTimer)
-    }
-
-    togglePause(): void {
-        this.sendGcode(this.isPaused ? 'RESUME' : 'PAUSE')
-    }
-
-    cancelPrint(): void {
-        if (!this.cancelArmed) {
-            this.cancelArmed = true
-            this.cancelTimer = setTimeout(() => (this.cancelArmed = false), CONFIRM_TIMEOUT)
-            return
-        }
-
-        this.cancelArmed = false
-        this.sendGcode('CANCEL_PRINT')
     }
 
     setSpeed(value: number): void {
@@ -112,13 +76,6 @@ export default class TetrisPrintControls extends Mixins(TetrisMixin) {
 </script>
 
 <style scoped>
-.tetris-print__top {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 12px;
-}
-
 .tetris-print__rows {
     display: flex;
     flex-direction: column;

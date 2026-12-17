@@ -2,14 +2,25 @@
     <header class="tetris-header">
         <div>
             <div class="tetris-header__logo">
-                <span class="big tetris-header__title">TETRIS</span>
+                <input
+                    v-model="nameDraft"
+                    class="big tetris-header__title"
+                    :style="{ width: nameWidth }"
+                    maxlength="24"
+                    spellcheck="false"
+                    aria-label="Nom de la machine (clic pour renommer)"
+                    title="Clic pour renommer · le même nom que dans Mainsail"
+                    @focus="editingName = true"
+                    @keydown.enter.prevent="$event.target.blur()"
+                    @keydown.esc.prevent="cancelName($event)"
+                    @blur="saveName" />
                 <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                    <circle cx="8" cy="8" r="6.5" fill="none" stroke="#D4FF00" stroke-width="3" />
+                    <circle cx="8" cy="8" r="6.5" fill="none" stroke="#FFB01F" stroke-width="3" />
                 </svg>
             </div>
             <div class="tetris-header__meta">
                 <svg width="74" height="14" viewBox="0 0 74 14" aria-hidden="true">
-                    <g fill="#9C9B8C">
+                    <g fill="#A89B85">
                         <rect v-for="(bar, index) in barcode" :key="index" :x="bar[0]" :width="bar[1]" height="14" />
                     </g>
                 </svg>
@@ -25,14 +36,14 @@
                 aria-label="Revenir à l’accueil"
                 @click="$emit('home')">
                 <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
-                    <circle cx="17" cy="17" r="13" :fill="isPaused ? '#E2C3A0' : '#CFCBB8'" />
-                    <circle cx="17" cy="17" r="15" fill="none" stroke="rgba(240,238,227,.16)" stroke-width="2" />
+                    <circle cx="17" cy="17" r="13" :fill="isPaused ? '#B9864A' : '#F5C46A'" />
+                    <circle cx="17" cy="17" r="15" fill="none" stroke="rgba(243, 235, 221,.16)" stroke-width="2" />
                     <circle
                         cx="17"
                         cy="17"
                         r="15"
                         fill="none"
-                        :stroke="isPaused ? '#FF8A3D' : '#D4FF00'"
+                        :stroke="isPaused ? '#FF8A3D' : '#FFB01F'"
                         stroke-width="2.5"
                         stroke-linecap="round"
                         :stroke-dasharray="miniDash"
@@ -61,7 +72,7 @@
 </template>
 
 <script lang="ts">
-import { Component, Mixins, Prop } from 'vue-property-decorator'
+import { Component, Mixins, Prop, Watch } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import EmergencyStopDialog from '@/components/dialogs/EmergencyStopDialog.vue'
 import { formatClock, formatDuration, PAUSE_ORANGE, YELLOW } from '@/components/tetris/helpers'
@@ -81,6 +92,8 @@ export default class TetrisHeader extends Mixins(TetrisMixin) {
     ] // prettier-ignore
 
     showEmergencyStopDialog = false
+    nameDraft = ''
+    editingName = false
     now = new Date()
     clockTimer: ReturnType<typeof setInterval> | null = null
 
@@ -116,6 +129,39 @@ export default class TetrisHeader extends Mixins(TetrisMixin) {
 
     get clock(): string {
         return formatClock(this.now)
+    }
+
+    /** Name of the machine: the printer name of Mainsail, else its host name, else TETRIS */
+    get machineName(): string {
+        const name: string = this.$store.state.gui.general.printername ?? ''
+        return (name || this.$store.state.printer.hostname || 'TETRIS').toUpperCase()
+    }
+
+    get nameWidth(): string {
+        return `${(Math.max(3, this.nameDraft.length) * 0.62).toFixed(2)}em`
+    }
+
+    @Watch('machineName', { immediate: true })
+    onMachineName(name: string): void {
+        if (!this.editingName) this.nameDraft = name
+    }
+
+    saveName(): void {
+        this.editingName = false
+        const name = this.nameDraft.trim()
+        if (!name) {
+            this.nameDraft = this.machineName
+            return
+        }
+        if (name.toUpperCase() === this.machineName) return
+
+        this.$store.dispatch('gui/saveSetting', { name: 'general.printername', value: name })
+    }
+
+    cancelName(event: KeyboardEvent): void {
+        this.nameDraft = this.machineName
+        this.editingName = false
+        ;(event.target as HTMLInputElement).blur()
     }
 
     get machineLabel(): string {
@@ -163,9 +209,9 @@ export default class TetrisHeader extends Mixins(TetrisMixin) {
         if (!this.klipperReadyForGui || this.printer_state === 'error')
             return { background: '#FF5A3C', color: '#1A0705' }
         if (this.printer_state === 'paused') return { background: PAUSE_ORANGE, color: '#1A0E05' }
-        if (this.printer_state === 'printing') return { background: YELLOW, color: '#0E0F0A' }
+        if (this.printer_state === 'printing') return { background: YELLOW, color: '#1A1206' }
 
-        return { background: 'transparent', color: '#F0EEE3', boxShadow: 'inset 0 0 0 1px rgba(240,238,227,.25)' }
+        return { background: 'transparent', color: '#F3EBDD', boxShadow: 'inset 0 0 0 1px rgba(243, 235, 221,.25)' }
     }
 
     mounted(): void {
@@ -223,7 +269,23 @@ export default class TetrisHeader extends Mixins(TetrisMixin) {
 .tetris-header__title {
     font-size: 54px;
     letter-spacing: 0.02em;
-    color: #f0eee3;
+    color: #f3ebdd;
+    text-transform: uppercase;
+    background: transparent;
+    border: none;
+    border-bottom: 1px dashed transparent;
+    padding: 0 0 2px;
+    outline: none;
+    min-width: 2em;
+    transition: border-color 0.3s;
+}
+
+.tetris-header__title:hover {
+    border-bottom-color: rgba(255, 176, 31, 0.45);
+}
+
+.tetris-header__title:focus {
+    border-bottom-color: #ffb01f;
 }
 
 .tetris-header__meta {
@@ -235,7 +297,7 @@ export default class TetrisHeader extends Mixins(TetrisMixin) {
 }
 
 .tetris-header__file {
-    color: #d4ff00;
+    color: #ffb01f;
 }
 
 .tetris-header__right {
@@ -251,14 +313,14 @@ export default class TetrisHeader extends Mixins(TetrisMixin) {
     height: 42px;
     padding: 0 14px 0 4px;
     border-radius: 999px;
-    border: 1px solid rgba(240, 238, 227, 0.1);
-    background: rgba(18, 19, 14, 0.55);
+    border: 1px solid rgba(243, 235, 221, 0.1);
+    background: rgba(22, 16, 8, 0.55);
     cursor: pointer;
 }
 
 .tetris-header__mini-pct {
     font-size: 24px;
-    color: #f0eee3;
+    color: #f3ebdd;
 }
 
 .tetris-header__mini-pct span {
@@ -283,8 +345,8 @@ export default class TetrisHeader extends Mixins(TetrisMixin) {
 
 .tetris-header__save {
     height: 30px;
-    border-color: rgba(212, 255, 0, 0.5);
-    color: #d4ff00;
+    border-color: rgba(255, 176, 31, 0.5);
+    color: #ffb01f;
 }
 
 .tetris-header__stop {

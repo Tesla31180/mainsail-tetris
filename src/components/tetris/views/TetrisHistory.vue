@@ -25,7 +25,7 @@
                     viewBox="0 0 720 300"
                     role="img"
                     :aria-label="`Impressions des ${weeks.length} dernières semaines`">
-                    <line x1="10" y1="270" x2="710" y2="270" stroke="rgba(240,238,227,.16)" />
+                    <line x1="10" y1="270" x2="710" y2="270" stroke="rgba(243, 235, 221,.16)" />
                     <g v-for="(week, index) in weeks" :key="week.label">
                         <rect
                             :x="barX(index)"
@@ -33,7 +33,7 @@
                             :width="barWidth"
                             :height="barHeight(week.ok)"
                             rx="4"
-                            fill="#D4FF00">
+                            fill="#FFB01F">
                             <title>{{ week.label }} : {{ week.ok }} réussie(s), {{ week.ko }} ratée(s)</title>
                         </rect>
                         <rect
@@ -42,11 +42,11 @@
                             :width="barWidth"
                             :height="barHeight(week.ko)"
                             rx="2"
-                            fill="#FF8A1F" />
+                            fill="#FF5E1A" />
                         <text
                             :x="barX(index) + barWidth / 2"
                             y="290"
-                            fill="#6E6C5C"
+                            fill="#7D7262"
                             font-size="10"
                             text-anchor="middle"
                             font-family="JetBrains Mono Variable, monospace">
@@ -314,11 +314,11 @@ export default class TetrisHistory extends Mixins(TetrisMixin) {
     width: 9px;
     height: 9px;
     border-radius: 2px;
-    background: #d4ff00;
+    background: #ffb01f;
 }
 
 .tetris-history__key--ko {
-    background: #ff8a1f;
+    background: #ff5e1a;
 }
 
 .tetris-history__list {

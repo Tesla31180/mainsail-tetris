@@ -46,7 +46,7 @@ export default class TetrisToolCard extends Vue {
 
         return {
             width: width.toFixed(1) + '%',
-            background: this.tool.active ? YELLOW : 'rgba(240,238,227,.55)',
+            background: this.tool.active ? YELLOW : 'rgba(243, 235, 221,.55)',
         }
     }
 
@@ -62,9 +62,9 @@ export default class TetrisToolCard extends Vue {
     get wordColor(): string {
         if (this.tool.jam) return ORANGE
         if (this.tool.active) return YELLOW
-        if (this.tool.filament === false) return '#6E6C5C'
+        if (this.tool.filament === false) return '#7D7262'
 
-        return '#F0EEE3'
+        return '#F3EBDD'
     }
 
     get sub(): string {
@@ -85,7 +85,7 @@ export default class TetrisToolCard extends Vue {
     get subColor(): string {
         if (this.tool.jam) return ORANGE
 
-        return this.tool.active ? YELLOW : '#9C9B8C'
+        return this.tool.active ? YELLOW : '#A89B85'
     }
 }
 </script>
@@ -103,7 +103,7 @@ export default class TetrisToolCard extends Vue {
 .tetris-tool__track {
     height: 5px;
     border-radius: 5px;
-    background: rgba(240, 238, 227, 0.12);
+    background: rgba(243, 235, 221, 0.12);
     margin-top: 10px;
 }
 

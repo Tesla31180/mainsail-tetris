@@ -72,8 +72,8 @@ export default class TetrisSheet extends Vue {
 .tetris-sheet {
     width: 100%;
     border-radius: 28px;
-    background: rgba(16, 17, 12, 0.84);
-    border: 1px solid rgba(240, 238, 227, 0.1);
+    background: rgba(22, 16, 8, 0.84);
+    border: 1px solid rgba(243, 235, 221, 0.1);
     backdrop-filter: blur(24px);
     overflow: hidden;
     animation: tetris-sheet 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
@@ -84,7 +84,7 @@ export default class TetrisSheet extends Vue {
     justify-content: space-between;
     align-items: center;
     padding: 14px 18px 12px 22px;
-    border-bottom: 1px solid rgba(240, 238, 227, 0.07);
+    border-bottom: 1px solid rgba(243, 235, 221, 0.07);
 }
 
 .tetris-sheet__titles {
@@ -113,16 +113,16 @@ export default class TetrisSheet extends Vue {
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    border: 1px solid rgba(240, 238, 227, 0.18);
+    border: 1px solid rgba(243, 235, 221, 0.18);
     background: transparent;
-    color: #f0eee3;
+    color: #f3ebdd;
     cursor: pointer;
     font-size: 16px !important;
 }
 
 .tetris-sheet__close:hover {
-    border-color: #d4ff00;
-    color: #d4ff00 !important;
+    border-color: #ffb01f;
+    color: #ffb01f !important;
 }
 
 .tetris-sheet__body {
@@ -135,7 +135,7 @@ export default class TetrisSheet extends Vue {
     flex-direction: column;
     gap: 4px;
     padding: 12px;
-    border-right: 1px solid rgba(240, 238, 227, 0.07);
+    border-right: 1px solid rgba(243, 235, 221, 0.07);
 }
 
 .tetris-sheet__sub {
@@ -146,29 +146,29 @@ export default class TetrisSheet extends Vue {
     padding: 12px 14px;
     border-radius: 14px;
     cursor: pointer;
-    color: #f0eee3;
+    color: #f3ebdd;
     border: 1px solid transparent;
     background: transparent;
     transition: all 0.25s;
 }
 
 .tetris-sheet__sub:hover {
-    background: rgba(240, 238, 227, 0.05);
+    background: rgba(243, 235, 221, 0.05);
 }
 
 .tetris-sheet__sub--on,
 .tetris-sheet__sub--on:hover {
-    border-color: rgba(212, 255, 0, 0.35);
-    background: rgba(212, 255, 0, 0.08);
+    border-color: rgba(255, 176, 31, 0.35);
+    background: rgba(255, 176, 31, 0.08);
 }
 
 .tetris-sheet__num {
     padding-top: 3px;
-    color: #6e6c5c;
+    color: #7d7262;
 }
 
 .tetris-sheet__sub--on .tetris-sheet__num {
-    color: #d4ff00;
+    color: #ffb01f;
 }
 
 .tetris-sheet__sub-texts {
@@ -184,7 +184,7 @@ export default class TetrisSheet extends Vue {
 
 .tetris-sheet__sub-desc {
     font-size: 12px;
-    color: #9c9b8c;
+    color: #a89b85;
 }
 
 .tetris-sheet__content {

@@ -208,15 +208,15 @@ export function flattenFields(source: PlainObject, prefix = ''): [string, unknow
 
 /** Swatch colour of a spool, from a hex code or a few common colour names */
 const COLOR_NAMES: Record<string, string> = {
-    noir: '#16170F',
-    black: '#16170F',
+    noir: '#1A140B',
+    black: '#1A140B',
     blanc: '#F4F2EA',
     white: '#F4F2EA',
     naturel: '#E9E1CF',
     natural: '#E9E1CF',
-    gris: '#8C8B80',
-    grey: '#8C8B80',
-    gray: '#8C8B80',
+    gris: '#988B75',
+    grey: '#988B75',
+    gray: '#988B75',
     rouge: '#C8362D',
     red: '#C8362D',
     bleu: '#2F5FB8',

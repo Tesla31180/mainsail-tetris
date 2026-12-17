@@ -15,7 +15,7 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
   (Buse, Plateau, T0, T1). En pause : sphère et anneau orange.
 - **Style** : fond dégradé sombre → gris chaud, brume claire, grain ; objet géométrique 3D flou (cage
   d'hexagones + cube) qui voyage dans tout le fond, avance (plus grand, plus net) et recule (plus petit, flou).
-  Jaune acide `#D4FF00` en accent, blanc cassé `#F0EEE3`. Titres Big Shoulders Display, chiffres Doto
+  Jaune acide `#D4FF00` en accent, blanc cassé `#F0EEE3` (remplacés le 17/12/2026 par la couleur sodium, voir étape 5). Titres Big Shoulders Display, chiffres Doto
   (points ronds et fins : `wght` ≈ 520, `ROND` 100), libellés JetBrains Mono, texte Urbanist.
 - **Dégradé de température** : ardoise `#5B6B8C` → sauge `#A7B89A` → jaune `#D4FF00` → orange `#FF8A1F`.
 - **Dock en bas** : Accueil, Impression, Chauffe, Outils & filament, Plateau, Entretien, Fichiers, Machine,
@@ -52,6 +52,21 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
 3. ✅ Rubriques détachables dans le fond de l'accueil, déplaçables, 3 tailles, jamais par-dessus la sphère, les cartes,
    l'en-tête ou le dock ; « grand panneau » (la sphère passe en pastille dans l'en-tête) ; disposition gardée sur
    l'imprimante (base Moonraker, espace `tetris`, clé `layout`) (14/12/2026).
+5. ✅ **Accueil organique (2.19.0-tetris.3, planche 10, 17/12/2026)** :
+   - couleur « lampe à vapeur de sodium » (589 nm) : accent `#FFB01F`, cœur `#FFD27A`, ambre `#F08A00`, braise
+     `#FF5E1A`, texte `#F3EBDD` ; dégradé température ardoise `#5B6B8C` → `#9A8F78` → `#FFB01F` → `#FF5E1A` ;
+   - survol (ou appui long au doigt, ou ⋯) de la sphère, de la Buse, du Plateau, de T0 / T1 : les sous-menus
+     sortent en pétales, reliés par un fil fin ; une bille de lumière ne parcourt le fil qu'à son apparition ;
+     un pétale ouvre son sous-menu, qui monte à travers un voile (⤢ grand panneau, ↗ détacher, × fermer) ;
+   - sphère = commandes : Pause / Impression, Vitesse & débit, Extrudeur, Macros, Entretien, Machine, Toolhead ;
+     sphère d'état (impression, pause, terminée, erreur, hors ligne, au repos) ;
+   - température réglée sur la carte : curseur glissable, double-clic sur la valeur pour la taper, courbe
+     10 min quand la carte est ouverte ; plus de rubrique Chauffe ni Filament (Outils T0 / T1 à la place) ;
+   - dock réduit à Fichiers, Caméra, Courbes, Historique, Console ;
+   - fenêtres détachées en fondu (opaque → invisible), taille libre au coin (double-clic = taille d'origine),
+     aimantées aux bords et entre elles avec lignes guides ;
+   - nom de la machine en haut à gauche, renommable par un clic (même réglage que le nom d'imprimante de
+     Mainsail) ; palette « / » ou Ctrl+K ; lucioles (messages fugaces) ; veilleuse après 10 min sans geste.
 4. ✅ Script d'installation (`tetris/install/install_tetris.sh`, Mainsail d'origine gardé sur le port 8080 — ou le
    premier libre parmi 8081, 8082, 8888 si la webcam occupe 8080 —, retour arrière avec `--retour`) et PDF
    détaillé pour débutant (13/12/2026).
@@ -88,9 +103,10 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
   sont listés tels quels dans Outils & filament › Buffer. Le poids restant ne s'affiche que s'il vient de
   `rp2040_buffer` (pas du tracker).
 
-- Rubriques détachées : ↗ dans l'en-tête d'un panneau (ou en mode « Personnaliser » du dock). Dans le fond : ⠿ pour
-  glisser (posée sur la place libre la plus proche), ⤧ place libre suivante, S / M / L, ↙ retour dans le dock,
-  × masquer. Positions gardées en fractions de l'écran : elles suivent la taille de la fenêtre. « Disposition
+- Rubriques détachées : ↗ dans l'en-tête d'un panneau ou d'un sous-menu en pétale (ou en mode « Personnaliser » du
+  dock). Dans le fond : ⠿ pour glisser (aimantée, puis posée sur la place libre la plus proche), ⤧ place libre
+  suivante, coin en bas à droite pour la taille (flèches du clavier aussi), ↙ retour dans le dock, × masquer.
+  Disposition version 2 (largeur / hauteur en pixels ; les anciennes tailles S / M / L sont converties). Positions gardées en fractions de l'écran : elles suivent la taille de la fenêtre. « Disposition
   d'origine » dans le mode Personnaliser remet tout à zéro.
 - Échap ferme le panneau ouvert (sauf si une fenêtre — éditeur, lancement d'impression — est au-dessus).
 
@@ -98,6 +114,8 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
 
 `tetris/outils/faux-moonraker.mjs` (Node + `ws`) sert `dist/` et répond aux appels de Mainsail ; scénarios
 `printing`, `paused`, `idle`, `shutdown` (webcam, timelapse, services, fins de course et base `tetris` simulés).
+`tetris/outils/captures-organique.py <port> <préfixe>` : captures du survol, des pétales, d'un sous-menu, du
+détachement, du redimensionnement, de la palette et du renommage.
 `tetris/outils/captures.py` prend des captures avec Playwright (une rubrique détachée est remise dans le dock pour la
 capture).
 

@@ -16,7 +16,7 @@
                     <span>{{ displayName(file) }}</span>
                     <span class="mono tetris-files__hint">{{ fileHint(file) }}</span>
                 </span>
-                <span class="mono" :style="{ color: isCurrent(file) ? '#D4FF00' : '#9C9B8C' }">
+                <span class="mono" :style="{ color: isCurrent(file) ? '#FFB01F' : '#A89B85' }">
                     {{ fileTag(file) }}
                 </span>
             </button>

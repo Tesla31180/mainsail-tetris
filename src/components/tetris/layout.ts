@@ -5,9 +5,14 @@
  */
 import Vue from 'vue'
 
-export type WidgetSize = 's' | 'm' | 'l'
-
-export const WIDGET_WIDTHS: Record<WidgetSize, number> = { s: 320, m: 400, l: 560 }
+/** Sizes of the sections detached in the background, chosen freely with the mouse (px) */
+export const WIDGET_DEFAULT_WIDTH = 360
+export const WIDGET_MIN_WIDTH = 260
+export const WIDGET_MAX_WIDTH = 1200
+export const WIDGET_MIN_HEIGHT = 140
+export const WIDGET_MAX_HEIGHT = 1000
+/** former S / M / L sizes, read from layouts saved before version 2 */
+const LEGACY_WIDTHS: Record<string, number> = { s: 320, m: 400, l: 560 }
 
 export interface TetrisWidgetLayout {
     /** id of the section (rubrique) */
@@ -17,11 +22,14 @@ export interface TetrisWidgetLayout {
     /** top-left corner, as a fraction of the page width / height, so it follows window resizes */
     x: number
     y: number
-    size: WidgetSize
+    /** width in px */
+    w: number
+    /** height in px; 0 = as high as its content */
+    h: number
 }
 
 export interface TetrisLayout {
-    version: 1
+    version: 2
     hidden: string[]
     detached: TetrisWidgetLayout[]
     subs: Record<string, string>
@@ -32,15 +40,12 @@ export const DB_NAMESPACE = 'tetris'
 export const DB_KEY = 'layout'
 const SAVE_DELAY = 800
 
-/** Layout of the validated mock-up: Chauffe and Console detached on the right */
+/** Layout of the validated mock-up (planche 10): the console detached at the bottom left */
 export function defaultLayout(): TetrisLayout {
     return {
-        version: 1,
+        version: 2,
         hidden: [],
-        detached: [
-            { id: 'chauffe', sub: 'temps', x: 0.74, y: 0.15, size: 's' },
-            { id: 'console', sub: 'journal', x: 0.74, y: 0.52, size: 's' },
-        ],
+        detached: [{ id: 'console', sub: 'journal', x: 0.02, y: 0.68, w: 400, h: 230 }],
         subs: {},
         favorites: ['START_PRINT', 'CLEAN_NOZZLE'],
     }
@@ -58,7 +63,9 @@ export function sanitizeLayout(value: unknown, knownIds: string[]): TetrisLayout
     if (!isLayout(value)) return defaultLayout()
 
     const clamp = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(Math.max(n, 0), 0.98) : 0)
-    const detached = value.detached
+    const between = (n: unknown, lo: number, hi: number) =>
+        typeof n === 'number' && Number.isFinite(n) ? Math.round(Math.min(Math.max(n, lo), hi)) : null
+    const detached = (value.detached as (TetrisWidgetLayout & { size?: string })[])
         .filter((w) => w && knownIds.includes(w.id))
         .filter((w, i, all) => all.findIndex((o) => o.id === w.id) === i)
         .map((w) => ({
@@ -66,11 +73,12 @@ export function sanitizeLayout(value: unknown, knownIds: string[]): TetrisLayout
             sub: typeof w.sub === 'string' ? w.sub : '',
             x: clamp(w.x),
             y: clamp(w.y),
-            size: (['s', 'm', 'l'] as WidgetSize[]).includes(w.size) ? w.size : 's',
+            w: between(w.w, WIDGET_MIN_WIDTH, WIDGET_MAX_WIDTH) ?? LEGACY_WIDTHS[w.size ?? ''] ?? WIDGET_DEFAULT_WIDTH,
+            h: w.h ? (between(w.h, WIDGET_MIN_HEIGHT, WIDGET_MAX_HEIGHT) ?? 0) : 0,
         }))
 
     return {
-        version: 1,
+        version: 2,
         hidden: value.hidden.filter((id) => knownIds.includes(id)),
         detached,
         subs: { ...(value.subs ?? {}) },

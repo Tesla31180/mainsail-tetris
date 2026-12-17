@@ -133,7 +133,7 @@ export default class TetrisBuffer extends Mixins(TetrisMixin) {
 
 .tetris-buffer__title {
     margin-bottom: 8px;
-    color: #d4ff00;
+    color: #ffb01f;
 }
 
 .tetris-buffer__field {
@@ -162,14 +162,14 @@ export default class TetrisBuffer extends Mixins(TetrisMixin) {
     gap: 10px;
     margin-top: 12px;
     padding-bottom: 10px;
-    border-bottom: 1px solid rgba(240, 238, 227, 0.14);
+    border-bottom: 1px solid rgba(243, 235, 221, 0.14);
 }
 
 .tetris-buffer__prompt {
     font:
         500 14px 'JetBrains Mono Variable',
         monospace;
-    color: #d4ff00;
+    color: #ffb01f;
 }
 
 .tetris-buffer__input {
@@ -177,7 +177,7 @@ export default class TetrisBuffer extends Mixins(TetrisMixin) {
     min-width: 0;
     background: transparent;
     border: none;
-    color: #f0eee3;
+    color: #f3ebdd;
     font:
         13px 'JetBrains Mono Variable',
         monospace;
@@ -189,8 +189,8 @@ export default class TetrisBuffer extends Mixins(TetrisMixin) {
     height: 28px;
     border-radius: 50%;
     border: none;
-    background: #d4ff00;
-    color: #0e0f0a !important;
+    background: #ffb01f;
+    color: #1a1206 !important;
     cursor: pointer;
     font-weight: 700;
 }
