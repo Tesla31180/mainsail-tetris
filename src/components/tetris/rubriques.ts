@@ -13,6 +13,7 @@ export interface TetrisAction {
 
 export type TetrisView =
     | 'actions'
+    | 'pid'
     | 'print-controls'
     | 'zoffset'
     | 'pause-layer'
@@ -107,21 +108,8 @@ export const RUBRIQUES: TetrisRubrique[] = [
                 id: 'pid',
                 label: 'Calibrer PID',
                 desc: 'Buse, hors impression',
-                view: 'actions',
-                actions: [
-                    {
-                        label: 'PID à 215 °C',
-                        hint: 'PLA',
-                        gcode: 'PID_CALIBRATE HEATER=extruder TARGET=215',
-                        confirm: true,
-                    },
-                    {
-                        label: 'PID à 240 °C',
-                        hint: 'PETG',
-                        gcode: 'PID_CALIBRATE HEATER=extruder TARGET=240',
-                        confirm: true,
-                    },
-                ],
+                view: 'pid',
+                option: 'extruder',
             },
             {
                 id: 'eteindre',
@@ -161,21 +149,8 @@ export const RUBRIQUES: TetrisRubrique[] = [
                 id: 'pid',
                 label: 'Calibrer PID',
                 desc: 'Plateau, hors impression',
-                view: 'actions',
-                actions: [
-                    {
-                        label: 'PID à 60 °C',
-                        hint: 'PLA',
-                        gcode: 'PID_CALIBRATE HEATER=heater_bed TARGET=60',
-                        confirm: true,
-                    },
-                    {
-                        label: 'PID à 80 °C',
-                        hint: 'PETG',
-                        gcode: 'PID_CALIBRATE HEATER=heater_bed TARGET=80',
-                        confirm: true,
-                    },
-                ],
+                view: 'pid',
+                option: 'heater_bed',
             },
         ],
     },

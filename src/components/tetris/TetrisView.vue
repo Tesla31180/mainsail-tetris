@@ -32,6 +32,7 @@
         <tetris-print-state v-else-if="sub.view === 'print-state'" />
         <tetris-toolhead v-else-if="sub.view === 'toolhead'" />
         <tetris-extrude v-else-if="sub.view === 'extrude'" />
+        <tetris-pid v-else-if="sub.view === 'pid'" :heater="sub.option || 'extruder'" />
     </div>
 </template>
 
@@ -67,6 +68,7 @@ import TetrisTimelapse from '@/components/tetris/views/TetrisTimelapse.vue'
 import TetrisPrintState from '@/components/tetris/views/TetrisPrintState.vue'
 import TetrisToolhead from '@/components/tetris/views/TetrisToolhead.vue'
 import TetrisExtrude from '@/components/tetris/views/TetrisExtrude.vue'
+import TetrisPid from '@/components/tetris/views/TetrisPid.vue'
 
 /** Content of a sub-menu, shared by the sub-menus of the home page, the panels and the detached sections */
 @Component({
@@ -100,6 +102,7 @@ import TetrisExtrude from '@/components/tetris/views/TetrisExtrude.vue'
         TetrisPrintState,
         TetrisToolhead,
         TetrisExtrude,
+        TetrisPid,
     },
 })
 export default class TetrisView extends Vue {

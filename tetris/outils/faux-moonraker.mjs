@@ -72,6 +72,8 @@ const builtins = [
     'FIRMWARE_RESTART',
     'SAVE_CONFIG',
     'BED_MESH_CALIBRATE',
+    'PID_CALIBRATE',
+    'SCREWS_TILT_CALCULATE',
     'BED_MESH_PROFILE',
     'PROBE',
     'PROBE_ACCURACY',
