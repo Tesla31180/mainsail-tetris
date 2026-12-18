@@ -25,7 +25,7 @@
 </template>
 
 <script lang="ts">
-import { Component, Mixins } from 'vue-property-decorator'
+import { Component, Mixins, Prop } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import TetrisToolCard from '@/components/tetris/TetrisToolCard.vue'
 import { readTool, swatchColor, TetrisTool, TOOLS } from '@/components/tetris/buffer'
@@ -35,12 +35,17 @@ import { readTool, swatchColor, TetrisTool, TOOLS } from '@/components/tetris/bu
     components: { TetrisToolCard },
 })
 export default class TetrisSpools extends Mixins(TetrisMixin) {
+    /** 'T0' or 'T1': only that tool (from its card); empty = both */
+    @Prop({ type: String, default: '' }) declare readonly only: string
+
     get bufferFound(): boolean {
         return Object.keys(this.bufferSources.buffer).length > 0
     }
 
     get tools(): TetrisTool[] {
-        return TOOLS.map((tool) => readTool(this.bufferSources, tool))
+        return TOOLS.filter((tool) => !this.only || tool === this.only).map((tool) =>
+            readTool(this.bufferSources, tool)
+        )
     }
 
     get footnote(): string {

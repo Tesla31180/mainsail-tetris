@@ -48,7 +48,7 @@ const POP_GAP = 210
 export const BLOOMS: Record<BloomOwner, PetalDef[]> = {
     buse: [
         { rubrique: 'buse', sub: 'prechauffe' },
-        { rubrique: 'buse', sub: 'extrudeur' },
+        { rubrique: 'buse', sub: 'nettoyer' },
         { rubrique: 'buse', sub: 'pid' },
         { rubrique: 'buse', sub: 'eteindre' },
     ],
@@ -56,20 +56,16 @@ export const BLOOMS: Record<BloomOwner, PetalDef[]> = {
         { rubrique: 'plateau', sub: 'maillage' },
         { rubrique: 'plateau', sub: 'maillage3d' },
         { rubrique: 'plateau', sub: 'calibration' },
-        { rubrique: 'plateau', sub: 'zoffset' },
-        { rubrique: 'plateau', sub: 'prechauffe' },
     ],
     t0: [
         { rubrique: 't0', sub: 'activer' },
         { rubrique: 't0', sub: 'decharger' },
-        { rubrique: 't0', sub: 'buffer' },
-        { rubrique: 't0', sub: 'bobines' },
+        { rubrique: 't0', sub: 'bobine' },
     ],
     t1: [
         { rubrique: 't1', sub: 'activer' },
         { rubrique: 't1', sub: 'decharger' },
-        { rubrique: 't1', sub: 'buffer' },
-        { rubrique: 't1', sub: 'bobines' },
+        { rubrique: 't1', sub: 'bobine' },
     ],
     sphere: [
         { rubrique: 'impression', sub: 'etat', label: 'Pause' },

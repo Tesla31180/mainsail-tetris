@@ -6,7 +6,7 @@
         <tetris-pause-layer v-else-if="sub.view === 'pause-layer'" />
         <tetris-heaters v-else-if="sub.view === 'heaters'" />
         <tetris-presets v-else-if="sub.view === 'presets'" />
-        <tetris-spools v-else-if="sub.view === 'spools'" />
+        <tetris-spools v-else-if="sub.view === 'spools'" :only="sub.option || ''" />
         <tetris-buffer v-else-if="sub.view === 'buffer'" />
         <tetris-mesh v-else-if="sub.view === 'mesh'" />
         <tetris-mesh3d v-else-if="sub.view === 'mesh3d'" :compact="compact" />

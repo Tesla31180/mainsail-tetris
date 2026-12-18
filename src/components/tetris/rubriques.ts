@@ -87,6 +87,7 @@ export const RUBRIQUES: TetrisRubrique[] = [
         subs: [
             { id: 'deplacer', label: 'Toolhead', desc: 'Déplacer, origine', view: 'toolhead' },
             { id: 'extrudeur', label: 'Extrudeur', desc: 'Pousser, tirer le filament', view: 'extrude' },
+            { id: 'buffer', label: 'Buffer', desc: 'XIAO RP2040 · tracker, T0 et T1', view: 'buffer' },
         ],
     },
     {
@@ -95,7 +96,13 @@ export const RUBRIQUES: TetrisRubrique[] = [
         icon: 'M10 4a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0zM12 11v6',
         subs: [
             { id: 'prechauffe', label: 'Préchauffes', desc: 'Préréglages Mainsail', view: 'presets' },
-            { id: 'extrudeur', label: 'Extrudeur', desc: 'Pousser, tirer le filament', view: 'extrude' },
+            {
+                id: 'nettoyer',
+                label: 'Nettoyer',
+                desc: 'Brosse de la buse',
+                view: 'actions',
+                actions: [{ label: 'Nettoyer la buse', hint: 'wiper', gcode: 'CLEAN_NOZZLE' }],
+            },
             {
                 id: 'pid',
                 label: 'Calibrer PID',
@@ -148,11 +155,8 @@ export const RUBRIQUES: TetrisRubrique[] = [
                     { label: 'Précision du palpeur', hint: '10 mesures', gcode: 'PROBE_ACCURACY SAMPLES=10' },
                     { label: 'Régler le décalage Z', hint: 'PROBE_CALIBRATE', gcode: 'PROBE_CALIBRATE' },
                     { label: 'Vis du plateau', hint: 'SCREWS_TILT', gcode: 'SCREWS_TILT_CALCULATE' },
-                    { label: 'Origine des axes', hint: 'G28', gcode: 'G28' },
                 ],
             },
-            { id: 'zoffset', label: 'Décalage Z', desc: 'Premières couches en direct', view: 'zoffset' },
-            { id: 'prechauffe', label: 'Préchauffes', desc: 'Préréglages Mainsail', view: 'presets' },
         ],
     },
     {
@@ -172,13 +176,9 @@ export const RUBRIQUES: TetrisRubrique[] = [
                 label: 'Décharger',
                 desc: 'Rétracter et libérer',
                 view: 'actions',
-                actions: [
-                    { label: 'Décharger T0', hint: 'UNLOAD_FILAMENT1', gcode: 'UNLOAD_FILAMENT1' },
-                    { label: 'Nettoyer la buse', hint: 'wiper', gcode: 'CLEAN_NOZZLE' },
-                ],
+                actions: [{ label: 'Décharger T0', hint: 'UNLOAD_FILAMENT1', gcode: 'UNLOAD_FILAMENT1' }],
             },
-            { id: 'buffer', label: 'Buffer', desc: 'XIAO RP2040 · tracker', view: 'buffer' },
-            { id: 'bobines', label: 'Bobines', desc: 'État de T0 · T1', view: 'spools' },
+            { id: 'bobine', label: 'Bobine', desc: 'Matière et état de T0', view: 'spools', option: 'T0' },
         ],
     },
     {
@@ -198,13 +198,9 @@ export const RUBRIQUES: TetrisRubrique[] = [
                 label: 'Décharger',
                 desc: 'Rétracter et libérer',
                 view: 'actions',
-                actions: [
-                    { label: 'Décharger T1', hint: 'UNLOAD_FILAMENT2', gcode: 'UNLOAD_FILAMENT2' },
-                    { label: 'Nettoyer la buse', hint: 'wiper', gcode: 'CLEAN_NOZZLE' },
-                ],
+                actions: [{ label: 'Décharger T1', hint: 'UNLOAD_FILAMENT2', gcode: 'UNLOAD_FILAMENT2' }],
             },
-            { id: 'buffer', label: 'Buffer', desc: 'XIAO RP2040 · tracker', view: 'buffer' },
-            { id: 'bobines', label: 'Bobines', desc: 'État de T0 · T1', view: 'spools' },
+            { id: 'bobine', label: 'Bobine', desc: 'Matière et état de T1', view: 'spools', option: 'T1' },
         ],
     },
     {
@@ -221,7 +217,6 @@ export const RUBRIQUES: TetrisRubrique[] = [
                     { label: 'Nettoyage X', hint: '≈ 45 s', gcode: 'NETTOYAGE_X' },
                     { label: 'Nettoyage Y', hint: '≈ 40 s', gcode: 'NETTOYAGE_Y' },
                     { label: 'Nettoyage Z', hint: '≈ 4 min', gcode: 'NETTOYAGE_Z' },
-                    { label: 'Nettoyer la buse', hint: 'wiper', gcode: 'CLEAN_NOZZLE' },
                 ],
             },
             {
