@@ -56,6 +56,7 @@ export const BLOOMS: Record<BloomOwner, PetalDef[]> = {
         { rubrique: 'plateau', sub: 'maillage' },
         { rubrique: 'plateau', sub: 'maillage3d' },
         { rubrique: 'plateau', sub: 'calibration' },
+        { rubrique: 'plateau', sub: 'pid' },
     ],
     t0: [
         { rubrique: 't0', sub: 'activer' },

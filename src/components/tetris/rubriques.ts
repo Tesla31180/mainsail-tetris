@@ -157,6 +157,26 @@ export const RUBRIQUES: TetrisRubrique[] = [
                     { label: 'Vis du plateau', hint: 'SCREWS_TILT', gcode: 'SCREWS_TILT_CALCULATE' },
                 ],
             },
+            {
+                id: 'pid',
+                label: 'Calibrer PID',
+                desc: 'Plateau, hors impression',
+                view: 'actions',
+                actions: [
+                    {
+                        label: 'PID à 60 °C',
+                        hint: 'PLA',
+                        gcode: 'PID_CALIBRATE HEATER=heater_bed TARGET=60',
+                        confirm: true,
+                    },
+                    {
+                        label: 'PID à 80 °C',
+                        hint: 'PETG',
+                        gcode: 'PID_CALIBRATE HEATER=heater_bed TARGET=80',
+                        confirm: true,
+                    },
+                ],
+            },
         ],
     },
     {
