@@ -63,7 +63,7 @@ export default class TetrisPop extends Vue {
     position: absolute;
     z-index: 9;
     width: 360px;
-    max-height: 440px;
+    max-height: min(580px, 72vh);
     display: flex;
     flex-direction: column;
     border-radius: 24px;

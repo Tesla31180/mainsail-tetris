@@ -1,18 +1,70 @@
 <template>
-    <div v-if="compact || favoritesOnly" class="tetris-macros-compact">
-        <div v-if="shortList.length" class="t-row">
+    <div v-if="(compact || favoritesOnly) && sheet" class="tetris-macros-compact">
+        <div class="t-row tetris-macros-compact__sheet-head">
+            <button class="chip" @click="sheet = null">← Toutes les macros</button>
+            <span class="big tetris-macros-compact__sheet-name">{{ sheet }}</span>
             <button
-                v-for="macro in shortList"
-                :key="macro.name"
-                class="chip tetris-macros__chip"
-                :disabled="isGuarded(macro.name)"
-                :title="macro.description || macro.name"
-                @click="sendGcode(macro.name)">
-                {{ macro.name }}
+                class="chip"
+                :class="{ 'chip--on': isFavorite(sheet) }"
+                :aria-pressed="isFavorite(sheet) ? 'true' : 'false'"
+                @click="toggleFavorite(sheet)">
+                ★
             </button>
         </div>
-        <div v-else class="empty">Aucun favori : ★ dans Macros › Toutes pour en ajouter.</div>
-        <p v-if="!compact" class="note tetris-macros__note">Un clic envoie la macro avec ses valeurs par défaut.</p>
+        <tetris-macro-form :macro="sheet" @sent="sheet = null" />
+    </div>
+
+    <div v-else-if="compact || favoritesOnly" class="tetris-macros-compact">
+        <div class="t-row tetris-macros-compact__tools">
+            <input
+                v-model="search"
+                class="field tetris-macros-compact__search"
+                :placeholder="`Chercher parmi ${allMacros.length + (showHidden ? hiddenMacros.length : 0)} macros`"
+                aria-label="Chercher une macro" />
+            <button
+                class="chip"
+                :class="{ 'chip--on': showHidden }"
+                :aria-pressed="showHidden ? 'true' : 'false'"
+                title="Afficher aussi les macros internes, qui commencent par _"
+                @click="showHidden = !showHidden">
+                _ internes
+            </button>
+        </div>
+        <div class="scroll tetris-macros-compact__list">
+            <div v-if="quickFavorites.length" class="tetris-macros-compact__block">
+                <div class="mono tetris-macros__group">★ Favoris</div>
+                <div class="t-row">
+                    <button
+                        v-for="macro in quickFavorites"
+                        :key="`fav-${macro.name}`"
+                        class="chip chip--on tetris-macros__chip"
+                        :disabled="isGuarded(macro.name)"
+                        :title="chipTitle(macro)"
+                        @click="pick(macro)">
+                        {{ macro.name }}{{ hasParams(macro) ? ' …' : '' }}
+                    </button>
+                </div>
+            </div>
+            <div v-for="group in compactGroups" :key="group.name" class="tetris-macros-compact__block">
+                <div class="mono tetris-macros__group">{{ group.name }}</div>
+                <div class="t-row">
+                    <button
+                        v-for="macro in group.macros"
+                        :key="macro.name"
+                        class="chip tetris-macros__chip"
+                        :disabled="isGuarded(macro.name)"
+                        :title="chipTitle(macro)"
+                        @click="pick(macro)">
+                        {{ macro.name }}{{ hasParams(macro) ? ' …' : '' }}
+                    </button>
+                </div>
+            </div>
+            <div v-if="!compactGroups.length && !quickFavorites.length" class="empty">Aucune macro ne correspond.</div>
+        </div>
+        <p class="note tetris-macros__note">
+            Un clic envoie la macro. « … » : elle a des paramètres, un clic ouvre sa fiche pour les régler avant de la
+            lancer.
+        </p>
     </div>
 
     <div v-else class="tetris-macros">
@@ -113,6 +165,7 @@ import { getMacroParams } from '@/plugins/helpers'
 import { tetrisLayout, updateLayout } from '@/components/tetris/layout'
 import { flattenFields } from '@/components/tetris/buffer'
 import { formatValue } from '@/components/tetris/helpers'
+import TetrisMacroForm from '@/components/tetris/views/TetrisMacroForm.vue'
 
 const COPY_FEEDBACK = 1500
 
@@ -133,7 +186,7 @@ const AUTO_GROUPS: [string, RegExp][] = [
 ]
 
 /** Macros: every macro by group, its parameters as a form, favourites (saved on the printer) */
-@Component
+@Component({ components: { TetrisMacroForm } })
 export default class TetrisMacros extends Mixins(TetrisMixin) {
     @Prop({ type: Boolean, default: false }) readonly compact!: boolean
     @Prop({ type: Boolean, default: false }) readonly favoritesOnly!: boolean
@@ -141,6 +194,10 @@ export default class TetrisMacros extends Mixins(TetrisMixin) {
     search = ''
     filter: 'all' | 'fav' | 'hidden' = 'all'
     selectedName: string | null = null
+    /** compact view: macro whose sheet is open */
+    sheet: string | null = null
+    /** compact view: also the internal macros (_…) */
+    showHidden = false
     values: Record<string, string> = {}
     copied = false
 
@@ -171,13 +228,45 @@ export default class TetrisMacros extends Mixins(TetrisMixin) {
         return tetrisLayout.layout.favorites
     }
 
-    get shortList(): MacroItem[] {
-        const favorites = this.allMacros.filter((macro) => this.isFavorite(macro.name))
-        return favorites.length || this.favoritesOnly ? favorites : this.allMacros.slice(0, 12)
+    /** favorites matching the search, shown first in the quick list */
+    get quickFavorites(): MacroItem[] {
+        return this.filtered.filter((macro) => this.isFavorite(macro.name))
+    }
+
+    /** the groups without the favorites, already shown at the top */
+    get compactGroups(): { name: string; macros: MacroItem[] }[] {
+        return this.groups
+            .map((group) => ({ ...group, macros: group.macros.filter((macro) => !this.isFavorite(macro.name)) }))
+            .filter((group) => group.macros.length)
+    }
+
+    hasParams(macro: MacroItem): boolean {
+        return Object.keys(macro.params ?? {}).length > 0
+    }
+
+    chipTitle(macro: MacroItem): string {
+        const params = Object.keys(macro.params ?? {})
+        const text = macro.description || macro.name
+        return params.length ? `${text} — paramètres : ${params.join(', ')}` : text
+    }
+
+    /** compact view: a macro with parameters opens its sheet, the others are sent at once */
+    pick(macro: MacroItem): void {
+        if (this.hasParams(macro)) {
+            this.sheet = macro.name
+            return
+        }
+        this.sendGcode(macro.name)
     }
 
     get filtered(): MacroItem[] {
-        const source = this.filter === 'hidden' ? this.hiddenMacros : this.allMacros
+        const compactHidden = (this.compact || this.favoritesOnly) && this.showHidden
+        const source =
+            this.filter === 'hidden'
+                ? this.hiddenMacros
+                : compactHidden
+                  ? [...this.allMacros, ...this.hiddenMacros]
+                  : this.allMacros
         const search = this.search.trim().toUpperCase()
 
         return source.filter(
@@ -314,6 +403,57 @@ export default class TetrisMacros extends Mixins(TetrisMixin) {
 
 .tetris-macros__group {
     margin-bottom: 8px;
+}
+
+.tetris-macros-compact__search {
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+.tetris-macros-compact__tools {
+    gap: 8px;
+    flex-wrap: nowrap;
+}
+
+.tetris-macros-compact__tools .tetris-macros-compact__search {
+    flex: 1;
+    min-width: 0;
+}
+
+.tetris-macros-compact__sheet-head {
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+    flex-wrap: nowrap;
+}
+
+.tetris-macros-compact__sheet-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 22px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tetris-macros-compact__list {
+    max-height: 460px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.tetris-macros-compact__block + .tetris-macros-compact__block {
+    margin-top: 10px;
+}
+
+.tetris-macros-compact__link {
+    color: #ffb01f;
+    text-decoration: underline dotted;
+    background: none;
+    border: none;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
 }
 
 .tetris .tetris-macros__chip {

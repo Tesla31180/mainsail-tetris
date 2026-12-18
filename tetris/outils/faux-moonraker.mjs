@@ -108,6 +108,9 @@ const settings = {
         gcode: '{% set BED = params.BED|default(60)|float %}\n{% set EXTRUDER = params.EXTRUDER|default(215)|float %}\n{% set MATERIAL = params.MATERIAL|default("PLA") %}\nG28',
     },
     'gcode_macro clean_nozzle': { gcode: '{% set PASSES = params.PASSES|default(4)|int %}\nG28' },
+    'gcode_macro nettoyage_x': {
+        gcode: "{% set cfg = printer['gcode_macro _NETTOYAGE_CONFIG'] %}\n{% set PASSES = params.PASSES|default(cfg.passes)|int %}\nG28",
+    },
 }
 
 const status = {
@@ -295,7 +298,16 @@ function rpc(method, params) {
             return {
                 klippy_connected: true,
                 klippy_state: SCENARIO === 'shutdown' ? 'shutdown' : 'ready',
-                components: ['history', 'update_manager', 'file_manager', 'database', 'data_store', 'machine', 'timelapse', 'webcam'],
+                components: [
+                    'history',
+                    'update_manager',
+                    'file_manager',
+                    'database',
+                    'data_store',
+                    'machine',
+                    'timelapse',
+                    'webcam',
+                ],
                 failed_components: [],
                 registered_directories: ['config', 'gcodes', 'logs', 'timelapse', 'timelapse_frames'],
                 warnings: [],

@@ -14,6 +14,7 @@ export interface TetrisAction {
 export type TetrisView =
     | 'actions'
     | 'pid'
+    | 'cleaning'
     | 'print-controls'
     | 'zoffset'
     | 'pause-layer'
@@ -206,20 +207,8 @@ export const RUBRIQUES: TetrisRubrique[] = [
             {
                 id: 'nettoyage',
                 label: 'Nettoyage des axes',
-                desc: 'X, Y, Z, buse',
-                view: 'actions',
-                actions: [
-                    { label: 'Nettoyage X', hint: '≈ 45 s', gcode: 'NETTOYAGE_X' },
-                    { label: 'Nettoyage Y', hint: '≈ 40 s', gcode: 'NETTOYAGE_Y' },
-                    { label: 'Nettoyage Z', hint: '≈ 4 min', gcode: 'NETTOYAGE_Z' },
-                ],
-            },
-            {
-                id: 'reglages',
-                label: 'Réglages',
-                desc: '_NETTOYAGE_CONFIG',
-                view: 'macro-variables',
-                option: '_NETTOYAGE_CONFIG',
+                desc: 'X, Y, Z : régler puis lancer',
+                view: 'cleaning',
             },
         ],
     },
@@ -238,7 +227,13 @@ export const RUBRIQUES: TetrisRubrique[] = [
         label: 'Macros',
         icon: 'M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 16h7M16.5 12.5v7',
         subs: [
-            { id: 'favoris', label: 'Favoris', desc: 'Tes raccourcis', view: 'macros', option: 'favoris' },
+            {
+                id: 'favoris',
+                label: 'Lancer',
+                desc: 'Favoris ★ puis toutes les macros',
+                view: 'macros',
+                option: 'favoris',
+            },
             { id: 'toutes', label: 'Toutes', desc: 'Par groupe, avec paramètres', view: 'macros', large: true },
             { id: 'variables', label: 'Variables', desc: 'Valeurs des macros', view: 'macro-vars-all' },
         ],

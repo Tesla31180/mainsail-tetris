@@ -111,7 +111,7 @@
 }
 
 .tetris .act--primary:hover:not(:disabled) {
-    background: #e2ff4d;
+    background: #ffc54a;
 }
 
 .tetris .act--confirm {
