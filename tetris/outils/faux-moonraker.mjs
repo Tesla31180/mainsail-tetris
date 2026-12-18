@@ -45,6 +45,9 @@ const macros = [
     'UNLOAD_FILAMENT2',
     'CLEAN_NOZZLE',
     'NETTOYAGE_X',
+    'UNLOAD_T0',
+    'UNLOAD_T1',
+    'SHAKE_Z',
     'NETTOYAGE_Y',
     'NETTOYAGE_Z',
     'MCU_VERSIONS',
@@ -91,7 +94,7 @@ const builtins = [
 const commands = Object.fromEntries([...macros, ...builtins].map((name) => [name, { help: `Aide de ${name}` }]))
 
 const settings = {
-    printer: { kinematics: 'cartesian', max_velocity: 210, max_accel: 2700 },
+    printer: { kinematics: 'cartesian', max_velocity: 200, max_accel: 3000, max_z_velocity: 20 },
     extruder: { max_temp: 280, min_extrude_temp: 170, nozzle_diameter: 0.4, filament_diameter: 1.75 },
     heater_bed: { max_temp: 110 },
     stepper_z: { endstop_pin: 'probe:z_virtual_endstop' },
@@ -210,13 +213,9 @@ const status = {
           }
         : {},
     'gcode_macro _NETTOYAGE_CONFIG': {
-        passes: 5,
-        x_min: 5,
-        x_max: 428,
-        y_max: 355,
-        z_max: 300,
-        speed_xy: 100,
-        speed_z: 12,
+        x: { n: 5, min: 5, max: 428, v: 100 },
+        y: { n: 5, min: 5, max: 355, v: 100 },
+        z: { n: 5, min: 10, max: 300, v: 20 },
     },
     'gcode_macro SET_PRINT_STATS_INFO': {
         pause_at_layer: { enable: false, layer: 0, call: 'PAUSE' },

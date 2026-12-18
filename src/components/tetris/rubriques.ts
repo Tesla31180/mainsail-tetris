@@ -144,6 +144,7 @@ export const RUBRIQUES: TetrisRubrique[] = [
                     { label: 'Précision du palpeur', hint: '10 mesures', gcode: 'PROBE_ACCURACY SAMPLES=10' },
                     { label: 'Régler le décalage Z', hint: 'PROBE_CALIBRATE', gcode: 'PROBE_CALIBRATE' },
                     { label: 'Vis du plateau', hint: 'SCREWS_TILT', gcode: 'SCREWS_TILT_CALCULATE' },
+                    { label: 'Stabiliser Z', hint: 'SHAKE_Z', gcode: 'SHAKE_Z' },
                 ],
             },
             {
@@ -165,14 +166,20 @@ export const RUBRIQUES: TetrisRubrique[] = [
                 label: 'Activer T0',
                 desc: 'Servo 175°',
                 view: 'actions',
-                actions: [{ label: 'Passer sur T0', hint: 'servo 175°', gcode: 'T0' }],
+                actions: [
+                    { label: 'Passer sur T0', hint: 'servo seul', gcode: 'T0' },
+                    { label: 'Changement complet', hint: 'TOOL_T0', gcode: 'TOOL_T0' },
+                ],
             },
             {
                 id: 'decharger',
                 label: 'Décharger',
                 desc: 'Rétracter et libérer',
                 view: 'actions',
-                actions: [{ label: 'Décharger T0', hint: 'UNLOAD_FILAMENT1', gcode: 'UNLOAD_FILAMENT1' }],
+                actions: [
+                    { label: 'Déchargement complet', hint: 'UNLOAD_FILAMENT1', gcode: 'UNLOAD_FILAMENT1' },
+                    { label: 'Déchargement court', hint: 'finit sur T1', gcode: 'UNLOAD_T0' },
+                ],
             },
             { id: 'bobine', label: 'Bobine', desc: 'Matière et état de T0', view: 'spools', option: 'T0' },
         ],
@@ -187,14 +194,20 @@ export const RUBRIQUES: TetrisRubrique[] = [
                 label: 'Activer T1',
                 desc: 'Servo 5°',
                 view: 'actions',
-                actions: [{ label: 'Passer sur T1', hint: 'servo 5°', gcode: 'T1' }],
+                actions: [
+                    { label: 'Passer sur T1', hint: 'servo seul', gcode: 'T1' },
+                    { label: 'Changement complet', hint: 'TOOL_T1', gcode: 'TOOL_T1' },
+                ],
             },
             {
                 id: 'decharger',
                 label: 'Décharger',
                 desc: 'Rétracter et libérer',
                 view: 'actions',
-                actions: [{ label: 'Décharger T1', hint: 'UNLOAD_FILAMENT2', gcode: 'UNLOAD_FILAMENT2' }],
+                actions: [
+                    { label: 'Déchargement complet', hint: 'UNLOAD_FILAMENT2', gcode: 'UNLOAD_FILAMENT2' },
+                    { label: 'Déchargement court', hint: 'finit sur T0', gcode: 'UNLOAD_T1' },
+                ],
             },
             { id: 'bobine', label: 'Bobine', desc: 'Matière et état de T1', view: 'spools', option: 'T1' },
         ],
