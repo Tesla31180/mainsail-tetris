@@ -48,6 +48,21 @@
     outline-offset: 2px;
 }
 
+/* touch screens: every target at least 44 px, 8 px apart (planche 11 · F, idée 3) */
+@media (pointer: coarse) {
+    .tetris .act,
+    .tetris .chip,
+    .tetris .field,
+    .tetris .t-row > button {
+        min-height: 44px;
+    }
+
+    .tetris .grid-actions,
+    .tetris .t-row {
+        gap: 8px;
+    }
+}
+
 .tetris .mono {
     font-family: var(--t-font-mono);
     font-size: 11px;

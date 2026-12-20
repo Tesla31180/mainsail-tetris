@@ -73,7 +73,7 @@ export default class TetrisPop extends Vue {
     box-shadow:
         0 30px 80px rgba(0, 0, 0, 0.55),
         0 0 60px rgba(255, 176, 31, 0.12);
-    animation: tetris-emerge 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: tetris-emerge 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .tetris-pop__head {

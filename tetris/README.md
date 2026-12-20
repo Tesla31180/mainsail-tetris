@@ -67,6 +67,18 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
      aimantées aux bords et entre elles avec lignes guides ;
    - nom de la machine en haut à gauche, renommable par un clic (même réglage que le nom d'imprimante de
      Mainsail) ; palette « / » ou Ctrl+K ; lucioles (messages fugaces) ; veilleuse après 10 min sans geste.
+6. ✅ **Planche 11, partie accueil (2.19.0-tetris.6, 21/12/2026)** :
+   - règle d'espace : les pétales des cartes partent vers le bord de l'écran (fil long), ceux de la sphère en deux
+     arcs au-dessus et en dessous, sans toucher les cartes ; un sous-menu s'ouvre hors de la scène, contre le bord,
+     relié par un seul fil ; si la place manque, la scène se réduit (jusqu'à 62 %), sinon grand panneau ;
+     plus de flou : le reste baisse à 70 %, les fenêtres détachées passent en arrière-plan ;
+   - chiffres en direct (F) : au survol (ou toucher) de la sphère pendant l'impression, vitesse réelle, débit
+     volumique, heure de fin et temps restant au bout d'un fil, à droite de la scène ;
+   - sphère : une bille fait le tour de l'anneau en 20 s pendant l'impression (arrêtée au survol) ; « ! » rouge
+     sur erreur (clic = console), « ✓ » et halo vert ≈ 4 s quand une impression se termine ;
+   - « Annuler » 5 s au lieu des confirmations (températures, nettoyage « garder par défaut ») ; annulation
+     d'impression avec « Annuler l'impression » / « Continuer » ;
+   - au doigt : cibles de 44 px ; pétales et sous-menus : 280 ms à l'aller, 160 ms au retour.
 4. ✅ Script d'installation (`tetris/install/install_tetris.sh`, Mainsail d'origine gardé sur le port 8080 — ou le
    premier libre parmi 8081, 8082, 8888 si la webcam occupe 8080 —, retour arrière avec `--retour`) et PDF
    détaillé pour débutant (13/12/2026).

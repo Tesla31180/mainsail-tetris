@@ -10,8 +10,12 @@
                 :class="{ act: true, 'act--confirm': cancelArmed }"
                 :disabled="!printerIsPrinting"
                 @click="cancelPrint">
-                {{ cancelArmed ? 'Confirmer ?' : 'Annuler' }}
-                <span class="mono">{{ cancelArmed ? 'cliquer encore' : 'CANCEL_PRINT' }}</span>
+                {{ cancelArmed ? 'Annuler l’impression' : 'Annuler…' }}
+                <span class="mono">{{ cancelArmed ? 'irréversible' : 'CANCEL_PRINT' }}</span>
+            </button>
+            <button v-if="cancelArmed" class="act" @click="cancelArmed = false">
+                Continuer
+                <span class="mono">garder l’impression</span>
             </button>
             <button class="act" @click="openPauseLayer">
                 Pause à la couche…

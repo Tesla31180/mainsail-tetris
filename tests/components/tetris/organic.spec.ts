@@ -8,7 +8,12 @@ import {
     placePetals,
     popAttach,
     popPlacement,
+    popSource,
+    PETAL_ROOM,
+    POP_ROOM,
+    roomScale,
     sphereCenter,
+    cardBox as box,
 } from '@/components/tetris/organic'
 import { findSub } from '@/components/tetris/rubriques'
 
@@ -31,31 +36,54 @@ describe('Tetris organic home', () => {
         expect(cardAnchor('t1', W).x).toBe(W - 230)
     })
 
-    it('mirrors the petals of the right and bottom cards', () => {
-        const buse = placePetals('buse', W)
-        const t0 = placePetals('t0', W)
-        const plateau = placePetals('plateau', W)
-        expect(buse[0].at.x - buse[0].from.x).toBe(-(t0[0].at.x - t0[0].from.x))
-        expect(buse[0].at.y - buse[0].from.y).toBe(-(plateau[0].at.y - plateau[0].from.y))
+    it('sends the card petals outward, towards the screen edge, when there is room', () => {
+        const buse = placePetals('buse', W, PETAL_ROOM)
+        const t1 = placePetals('t1', W, PETAL_ROOM)
+        buse.forEach((petal) => expect(petal.at.x).toBeLessThanOrEqual(-100))
+        t1.forEach((petal) => expect(petal.at.x).toBeGreaterThanOrEqual(W + 100))
+        // no room outside: inward, as before
+        expect(placePetals('buse', W, 0)[0].at.x).toBeGreaterThan(0)
     })
 
-    it('puts the sphere petals on its orbit, the first one at the top', () => {
+    it('puts the sphere petals above and below the sphere', () => {
         const petals = placePetals('sphere', W)
         const center = sphereCenter(W)
-        expect(petals[0].at.x).toBe(center.x)
         expect(petals[0].at.y).toBeLessThan(center.y)
-        petals.forEach((petal) =>
-            expect(Math.abs(Math.hypot(petal.at.x - center.x, petal.at.y - center.y) - 240)).toBeLessThan(1)
-        )
+        expect(petals[petals.length - 1].at.y).toBeGreaterThan(center.y)
     })
 
-    it('opens the sub-menu of a left card on its right, and of a bottom card upwards', () => {
-        const [buse] = placePetals('buse', W)
-        const [plateau] = placePetals('plateau', W)
-        const [t1] = placePetals('t1', W)
-        expect(popPlacement(buse, W).left).toBeDefined()
+    it('keeps the sphere petals clear of the four cards', () => {
+        const petals = placePetals('sphere', W)
+        const cards = (['buse', 'plateau', 't0', 't1'] as const).map((id) => box(id, W))
+        petals.forEach((petal) => {
+            // a petal is about 140 px wide and 38 px high, centred on its point
+            const rect = { x: petal.at.x - 70, y: petal.at.y - 19, w: 140, h: 38 }
+            cards.forEach((card) =>
+                expect(
+                    rect.x < card.x + card.w &&
+                        rect.x + rect.w > card.x &&
+                        rect.y < card.y + card.h &&
+                        rect.y + rect.h > card.y,
+                    petal.key
+                ).toBe(false)
+            )
+        })
+    })
+
+    it('opens the sub-menus outside the stage, on their side', () => {
+        const [buse] = placePetals('buse', W, POP_ROOM)
+        const [plateau] = placePetals('plateau', W, POP_ROOM)
+        const [t1] = placePetals('t1', W, POP_ROOM)
+        expect(popPlacement(buse, W).right).toBe(`${W + 60}px`)
         expect(popPlacement(plateau, W).bottom).toBeDefined()
-        expect(popPlacement(t1, W).right).toBeDefined()
+        expect(popPlacement(t1, W).left).toBe(`${W + 60}px`)
+        expect(popSource(buse, W).x).toBe(0)
+    })
+
+    it('makes the scene smaller when the screen is a little short, else asks for the large panel', () => {
+        expect(roomScale(W, 1920)).toBe(1)
+        expect(roomScale(W, 1440)).toBeGreaterThan(0.7)
+        expect(roomScale(W, 900)).toBeNull()
     })
 
     it('draws a curve from point to point and attaches it to the nearest edge', () => {

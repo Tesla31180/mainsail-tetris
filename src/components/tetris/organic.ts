@@ -39,11 +39,8 @@ export const CARD_HEIGHT = 168
 const CARD_TOP = 36
 const CARD_BOTTOM = 56
 export const SPHERE_RADIUS = 190
-/** the sphere petals sit on its orbit */
-export const NODE_RADIUS = 240
 export const POP_WIDTH = 360
 /** gap between the petals and the sub-menu they open */
-const POP_GAP = 210
 
 export const BLOOMS: Record<BloomOwner, PetalDef[]> = {
     buse: [
@@ -79,7 +76,7 @@ export const BLOOMS: Record<BloomOwner, PetalDef[]> = {
     ],
 }
 
-/** Petal offsets from the anchor of the top-left card; mirrored for the other cards */
+/** Petal offsets from the anchor of the top-left card, inward: only when the screen has no room outside */
 const PETAL_OFFSETS: [number, number][] = [
     [90, -82],
     [124, -16],
@@ -87,6 +84,24 @@ const PETAL_OFFSETS: [number, number][] = [
     [64, 112],
     [-34, 154],
 ]
+
+/**
+ * Règle d'espace (planche 11.E): nothing is laid over the sphere, a card or another menu.
+ * Card petals leave from the card's outer edge towards the screen edge, at least this far;
+ * the sub-menu opens beyond them, against the screen edge, linked by a thread.
+ */
+export const PETAL_REACH = 110
+/** room needed outside the stage for a column of petals (label centred on PETAL_REACH) */
+export const PETAL_ROOM = 210
+/** gap between a card (or the sphere) and the sub-menu it opens */
+export const POP_GAP = 60
+/** room needed outside the stage for a sub-menu */
+export const POP_ROOM = POP_GAP + POP_WIDTH + 24
+const PETAL_STEP = 56
+/** sphere petals: two arcs above and below the sphere, clear of the four cards */
+const SPHERE_PETAL_RADIUS = 250
+const SPHERE_ARC_TOP = [-130, -105, -75, -50]
+const SPHERE_ARC_BOTTOM = [50, 90, 130]
 
 const isRight = (owner: BloomOwner) => owner === 't0' || owner === 't1'
 const isBottom = (owner: BloomOwner) => owner === 'plateau' || owner === 't1'
@@ -110,20 +125,34 @@ export function cardAnchor(owner: Exclude<BloomOwner, 'sphere'>, stageWidth: num
     return { x: isRight(owner) ? box.x : box.x + box.w, y: box.y + Math.round(box.h * 0.45) }
 }
 
-export function placePetals(owner: BloomOwner, stageWidth: number): PlacedPetal[] {
+/** Middle of the card's outer edge, the side facing the screen edge */
+export function cardOuter(owner: Exclude<BloomOwner, 'sphere'>, stageWidth: number): Point {
+    const box = cardBox(owner, stageWidth)
+    return { x: isRight(owner) ? box.x + box.w : box.x, y: box.y + Math.round(box.h / 2) }
+}
+
+/**
+ * @param outside room left and right of the stage, in stage pixels (screen wider than the stage)
+ */
+export function placePetals(owner: BloomOwner, stageWidth: number, outside = 0): PlacedPetal[] {
     const defs = BLOOMS[owner]
+    const key = (def: PetalDef) => `${owner}:${def.rubrique}/${def.sub}`
 
     if (owner === 'sphere') {
         const center = sphereCenter(stageWidth)
+        const angles = [...SPHERE_ARC_TOP, ...SPHERE_ARC_BOTTOM]
         return defs.map((def, index) => {
-            const angle = ((-90 + (index * 360) / defs.length) * Math.PI) / 180
+            const angle = ((angles[index % angles.length] ?? 0) * Math.PI) / 180
             const cos = Math.cos(angle)
             const sin = Math.sin(angle)
             return {
                 ...def,
                 owner,
-                key: `${owner}:${def.rubrique}/${def.sub}`,
-                at: { x: Math.round(center.x + NODE_RADIUS * cos), y: Math.round(center.y + NODE_RADIUS * sin) },
+                key: key(def),
+                at: {
+                    x: Math.round(center.x + SPHERE_PETAL_RADIUS * cos),
+                    y: Math.round(center.y + SPHERE_PETAL_RADIUS * sin),
+                },
                 from: {
                     x: Math.round(center.x + SPHERE_RADIUS * cos),
                     y: Math.round(center.y + SPHERE_RADIUS * sin),
@@ -132,6 +161,25 @@ export function placePetals(owner: BloomOwner, stageWidth: number): PlacedPetal[
         })
     }
 
+    if (outside >= PETAL_ROOM) {
+        const from = cardOuter(owner, stageWidth)
+        const side = isRight(owner) ? 1 : -1
+        const middle = (defs.length - 1) / 2
+        return defs.map((def, index) => {
+            const t = index - middle
+            // a soft arc: the middle petals stand a little further out
+            const reach = PETAL_REACH + Math.round(16 * (1 - Math.abs(t) / Math.max(middle, 1)))
+            return {
+                ...def,
+                owner,
+                key: key(def),
+                at: { x: from.x + side * reach, y: from.y + Math.round(t * PETAL_STEP) },
+                from,
+            }
+        })
+    }
+
+    // shortcut: narrow screen, the petals go inward as before (they may cross the sphere's halo)
     const anchor = cardAnchor(owner, stageWidth)
     const sx = isRight(owner) ? -1 : 1
     const sy = isBottom(owner) ? -1 : 1
@@ -141,12 +189,40 @@ export function placePetals(owner: BloomOwner, stageWidth: number): PlacedPetal[
         return {
             ...def,
             owner,
-            key: `${owner}:${def.rubrique}/${def.sub}`,
+            key: key(def),
             at: { x: anchor.x + sx * dx, y: anchor.y + sy * dy },
             from: anchor,
         }
     })
 }
+
+/** Side of the screen a sub-menu opens on: the card's side, or the side of the sphere petal */
+export function popSide(petal: PlacedPetal, stageWidth: number): 'left' | 'right' {
+    if (petal.owner !== 'sphere') return isRight(petal.owner) ? 'right' : 'left'
+    return petal.at.x < sphereCenter(stageWidth).x ? 'left' : 'right'
+}
+
+/** Where the thread to the sub-menu leaves from: the card's outer edge, or the sphere edge */
+export function popSource(petal: PlacedPetal, stageWidth: number): Point {
+    if (petal.owner !== 'sphere') return cardOuter(petal.owner, stageWidth)
+
+    // the side of the sphere at mid height: the thread passes between the cards, over none of them
+    const center = sphereCenter(stageWidth)
+    const side = popSide(petal, stageWidth) === 'left' ? -1 : 1
+    return { x: center.x + side * SPHERE_RADIUS, y: center.y }
+}
+
+/**
+ * Scale of the stage while a sub-menu is open, so that it fits outside the stage (the scene makes room);
+ * null when even that is not enough: the sub-menu then opens as a large panel.
+ * @param viewport screen width, in stage pixels at scale 1
+ */
+export function roomScale(stageWidth: number, viewport: number): number | null {
+    const scale = Math.min(1, viewport / (stageWidth + 2 * POP_ROOM))
+    return scale >= MIN_ROOM_SCALE ? scale : null
+}
+
+export const MIN_ROOM_SCALE = 0.62
 
 /** Soft cubic curve between two points, as an SVG path */
 export function curve(a: Point, b: Point): string {
@@ -160,29 +236,26 @@ export function curve(a: Point, b: Point): string {
 
 const r = (n: number) => Math.round(n * 10) / 10
 
-/** Where the sub-menu opened from a petal goes, as CSS offsets inside the stage */
+/** Where the sub-menu opened from a petal goes: outside the stage, against the screen edge on its side */
 export function popPlacement(petal: PlacedPetal, stageWidth: number): Record<string, string> {
     const px = (n: number) => `${Math.round(n)}px`
+    const placement: Record<string, string> =
+        popSide(petal, stageWidth) === 'left' ? { right: px(stageWidth + POP_GAP) } : { left: px(stageWidth + POP_GAP) }
 
-    if (petal.owner === 'sphere') {
-        const center = sphereCenter(stageWidth)
-        const shift = petal.at.x < center.x - 20 ? 70 : petal.at.x > center.x + 20 ? -70 : 0
-        const left = center.x - POP_WIDTH / 2 + shift
-        return petal.at.y < center.y
-            ? { left: px(left), top: px(petal.at.y + 34) }
-            : { left: px(left), bottom: px(STAGE_HEIGHT - petal.at.y + 34) }
+    if (petal.owner === 'sphere' || !isBottom(petal.owner)) {
+        const top = petal.owner === 'sphere' ? CARD_TOP : cardBox(petal.owner, stageWidth).y - 10
+        placement.top = px(top)
+    } else {
+        const box = cardBox(petal.owner, stageWidth)
+        placement.bottom = px(STAGE_HEIGHT - box.y - box.h - 10)
     }
 
-    const owner = petal.owner
-    const box = cardBox(owner, stageWidth)
-    const anchor = cardAnchor(owner, stageWidth)
-    const placement: Record<string, string> = {}
-    if (isRight(owner)) placement.right = px(stageWidth - anchor.x + POP_GAP)
-    else placement.left = px(anchor.x + POP_GAP)
-    if (isBottom(owner)) placement.bottom = px(STAGE_HEIGHT - box.y - box.h - 10)
-    else placement.top = px(Math.max(0, box.y - 10))
-
     return placement
+}
+
+/** Where the live figures of the print (planche 11 · F) stand: right of the stage, level with the sphere */
+export function livePlacement(stageWidth: number): Point {
+    return { x: stageWidth + POP_GAP, y: STAGE_HEIGHT / 2 }
 }
 
 /** End of the thread on the sub-menu: the closest vertical edge, at the petal height when possible */

@@ -55,7 +55,32 @@
                     class="tetris-orbit__arc"
                     :class="{ 'tetris-orbit__arc--pulse': sphereState === 'paused' }" />
                 <circle v-if="showProgress" :cx="ringEnd.x" :cy="ringEnd.y" r="8" :fill="ringColor" />
+                <g
+                    v-if="sphereState === 'printing'"
+                    class="tetris-orbit__bead"
+                    :class="{ 'tetris-orbit__bead--still': owner !== null }">
+                    <circle cx="240" :cy="240 - ringRadius" r="9" fill="rgba(255, 176, 31, .16)" />
+                    <circle cx="240" :cy="240 - ringRadius" r="3" fill="#FFE9B8" opacity=".75" />
+                </g>
+                <circle
+                    v-if="celebrating"
+                    cx="240"
+                    cy="240"
+                    :r="ringRadius"
+                    fill="none"
+                    stroke="#8CE196"
+                    stroke-width="5"
+                    class="tetris-orbit__done" />
             </svg>
+            <button
+                v-if="badge"
+                class="tetris-orbit__badge"
+                :class="`tetris-orbit__badge--${badge.kind}`"
+                :title="badge.title"
+                :aria-label="badge.title"
+                @click="openBadge">
+                {{ badge.text }}
+            </button>
         </div>
 
         <div
@@ -66,7 +91,7 @@
             @mouseenter="enter('sphere')"
             @mouseleave="leave"
             @pointerdown="pressStart('sphere', $event)"
-            @pointerup="pressEnd"
+            @pointerup="tapEnd('sphere', $event)"
             @pointerleave="pressEnd">
             <template v-if="!klipperReadyForGui">
                 <div class="mono tetris-orbit__label">Klipper</div>
@@ -166,6 +191,20 @@
             :style="spark.style"
             aria-hidden="true" />
 
+        <div
+            v-if="live"
+            class="tetris-orbit__live"
+            role="status"
+            :style="{ left: `${live.at.x}px`, top: `${live.at.y}px` }">
+            <div class="mono tetris-orbit__live-title">En direct</div>
+            <div v-for="row in live.rows" :key="row.label" class="tetris-orbit__live-row">
+                <span class="dot tetris-orbit__live-value" :class="{ 'tetris-orbit__live-value--warm': row.warm }">
+                    {{ row.value }}
+                </span>
+                <span class="mono">{{ row.label }}</span>
+            </div>
+        </div>
+
         <button
             v-for="petal in petals"
             :key="petal.key"
@@ -212,11 +251,19 @@ import {
     BloomOwner,
     Box,
     curve,
+    livePlacement,
     placePetals,
     PlacedPetal,
+    Point,
     popAttach,
     popPlacement,
+    popSource,
+    MIN_ROOM_SCALE,
+    PETAL_ROOM,
+    POP_ROOM,
+    roomScale,
     sphereCenter,
+    SPHERE_RADIUS,
     STAGE_HEIGHT,
 } from '@/components/tetris/organic'
 
@@ -228,6 +275,12 @@ const LEAVE_DELAY = 450
 /** touch: a long press stands for the hover */
 const LONG_PRESS = 450
 const OWNERS: BloomOwner[] = ['buse', 'plateau', 't0', 't1', 'sphere']
+/** green halo when a print ends well, once (planche 11 · D) */
+const CELEBRATE_TIME = 4200
+/** room needed right of the stage for the live figures */
+const LIVE_ROOM = 220
+/** 1.75 mm filament: mm of filament → mm³ */
+const FILAMENT_SECTION = Math.PI * 0.875 * 0.875
 
 type SphereState = 'offline' | 'error' | 'printing' | 'paused' | 'complete' | 'idle'
 
@@ -277,9 +330,40 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
     leaveTimer: ReturnType<typeof setTimeout> | null = null
     pressTimer: ReturnType<typeof setTimeout> | null = null
     observer: ResizeObserver | null = null
+    viewportWidth = window.innerWidth
+    celebrating = false
+    celebrateTimer: ReturnType<typeof setTimeout> | null = null
+
+    /** room left and right of the stage, in stage pixels, at a given extra scale */
+    outsideAt(ratio: number): number {
+        return Math.max(0, (this.viewportWidth / (this.scale * ratio) - this.stageWidth) / 2)
+    }
+
+    /**
+     * Règle d'espace: when petals or a sub-menu need room outside the stage and the screen is a little short,
+     * the scene shrinks to make it, instead of laying them over the sphere or the cards.
+     */
+    get roomRatio(): number {
+        const owner = this.owner
+        if (owner === null) return 1
+
+        return this.ratioFor(this.pop ? POP_ROOM : owner === 'sphere' ? 0 : PETAL_ROOM)
+    }
+
+    ratioFor(need: number): number {
+        if (this.outsideAt(1) >= need) return 1
+
+        const ratio = Math.min(1, this.viewportWidth / this.scale / (this.stageWidth + 2 * need))
+        return ratio >= MIN_ROOM_SCALE ? ratio : 1
+    }
+
+    get outside(): number {
+        return this.outsideAt(this.roomRatio)
+    }
 
     get stageStyle(): Record<string, string> {
-        return { transform: this.shrunk ? `scale(${this.scale})` : `scale(${this.scale}) translateY(40px)` }
+        const scale = this.scale * this.roomRatio
+        return { transform: this.shrunk ? `scale(${scale})` : `scale(${scale}) translateY(40px)` }
     }
 
     get owner(): BloomOwner | null {
@@ -465,7 +549,9 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
     // ── petals, threads, sub-menu ──
 
     get placed(): PlacedPetal[] {
-        return OWNERS.flatMap((owner) => placePetals(owner, this.stageWidth))
+        // placed for the room they will have once out, so that they never travel across the sphere
+        const outside = this.outsideAt(this.ratioFor(PETAL_ROOM))
+        return OWNERS.flatMap((owner) => placePetals(owner, this.stageWidth, outside))
     }
 
     petalLabel(petal: PlacedPetal): string {
@@ -484,7 +570,8 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
 
         return this.placed.map((petal) => {
             const index = (counters[petal.owner] = (counters[petal.owner] ?? -1) + 1)
-            const visible = owner === petal.owner
+            // once a sub-menu is open, only its thread stays: nothing over what is being looked at
+            const visible = owner === petal.owner && this.pop === null
             const selected = chosen === petal.key
             const dim = visible && chosen !== null && !selected
             // hidden, a petal waits behind the veil: blurred, dark and pulled back towards its card
@@ -502,7 +589,7 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
                     left: `${petal.at.x}px`,
                     top: `${petal.at.y}px`,
                     transform: visible ? 'translate(-50%, -50%)' : `translate(-50%, -50%) ${back}`,
-                    transitionDelay: visible ? `${(index * 0.06).toFixed(2)}s` : '0s',
+                    transitionDelay: visible ? `${(index * 0.04).toFixed(2)}s` : '0s',
                 },
             }
         })
@@ -512,25 +599,24 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
         const owner = this.owner
         if (!owner) return []
 
-        const chosen = this.pop?.key ?? null
+        const from = this.popPetal
+        if (from) {
+            if (!this.popBox) return []
+            const source = popSource(from, this.stageWidth)
+            return [{ key: `${this.seq}:pop`, d: curve(source, popAttach(source, this.popBox)), sel: true, dim: false }]
+        }
+
         const out = this.placed
             .filter((petal) => petal.owner === owner)
             .map((petal) => ({
                 key: `${this.seq}:${petal.key}`,
                 d: curve(petal.from, petal.at),
-                sel: chosen === petal.key,
-                dim: chosen !== null && chosen !== petal.key,
+                sel: false,
+                dim: false,
             }))
 
-        const from = this.popPetal
-        if (from && this.popBox) {
-            out.push({
-                key: `${this.seq}:pop`,
-                d: curve(from.at, popAttach(from.at, this.popBox)),
-                sel: true,
-                dim: false,
-            })
-        }
+        const live = this.live
+        if (live) out.push({ key: `${this.seq}:live`, d: curve(live.from, live.at), sel: false, dim: false })
 
         return out
     }
@@ -543,6 +629,48 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
                 key: thread.key,
                 style: { offsetPath: `path('${thread.d}')`, animationDelay: `${(0.15 + index * 0.08).toFixed(2)}s` },
             }))
+    }
+
+    /** Live figures of the print, at the end of a thread right of the sphere, while it is hovered (planche 11 · F) */
+    get live(): { at: Point; from: Point; rows: { label: string; value: string; warm?: boolean }[] } | null {
+        if (this.owner !== 'sphere' || this.pop || !this.showProgress || this.outside < LIVE_ROOM) return null
+
+        const motion = this.$store.state.printer.motion_report ?? {}
+        const speed = Math.abs(Number(motion.live_velocity) || 0)
+        const flow = Math.abs(Number(motion.live_extruder_velocity) || 0) * FILAMENT_SECTION
+        const remaining: number = this.$store.getters['printer/estimatedTimeAvg'] ?? 0
+        const eta: number = this.$store.getters['printer/estimatedTimeEta'] ?? 0
+        const center = sphereCenter(this.stageWidth)
+
+        return {
+            at: livePlacement(this.stageWidth),
+            from: { x: center.x + SPHERE_RADIUS, y: center.y },
+            rows: [
+                { label: 'mm/s', value: speed.toFixed(0) },
+                { label: 'mm³/s', value: flow.toFixed(1).replace('.', ',') },
+                { label: 'fin', value: eta > 0 ? formatClock(new Date(eta)) : '—', warm: true },
+                { label: 'reste', value: remaining > 0 ? formatDuration(remaining) : '—' },
+            ],
+        }
+    }
+
+    /** « ! » on an error, « ✓ » when the last print ended well: never the colour alone */
+    get badge(): { kind: string; text: string; title: string } | null {
+        if (this.sphereState === 'error' || this.sphereState === 'offline') {
+            return { kind: 'error', text: '!', title: 'Erreur : ouvrir la console' }
+        }
+        if (this.sphereState === 'complete') return { kind: 'done', text: '✓', title: 'Impression terminée' }
+
+        return null
+    }
+
+    @Watch('sphereState')
+    onSphereState(state: SphereState, previous: SphereState): void {
+        if (state !== 'complete' || (previous !== 'printing' && previous !== 'paused')) return
+
+        this.celebrating = true
+        if (this.celebrateTimer) clearTimeout(this.celebrateTimer)
+        this.celebrateTimer = setTimeout(() => (this.celebrating = false), CELEBRATE_TIME)
     }
 
     get popPetal(): PlacedPetal | null {
@@ -571,6 +699,7 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
     @Watch('owner')
     onOwnerChanged(owner: BloomOwner | null, previous: BloomOwner | null): void {
         if (owner && owner !== previous) this.seq++
+        if ((owner === null) !== (previous === null)) this.$emit('active', owner !== null)
     }
 
     @Watch('pop')
@@ -593,11 +722,18 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
         this.observer.observe(this.stage)
         this.measureStage()
         window.addEventListener('keydown', this.onKeydown)
+        window.addEventListener('resize', this.onResize)
+    }
+
+    onResize(): void {
+        this.viewportWidth = window.innerWidth
     }
 
     beforeDestroy(): void {
         this.observer?.disconnect()
         window.removeEventListener('keydown', this.onKeydown)
+        window.removeEventListener('resize', this.onResize)
+        if (this.celebrateTimer) clearTimeout(this.celebrateTimer)
         if (this.leaveTimer) clearTimeout(this.leaveTimer)
         if (this.pressTimer) clearTimeout(this.pressTimer)
     }
@@ -649,7 +785,17 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
         if (event.pointerType !== 'touch') return
 
         if (this.pressTimer) clearTimeout(this.pressTimer)
-        this.pressTimer = setTimeout(() => this.toggle(owner), LONG_PRESS)
+        this.pressTimer = setTimeout(() => {
+            this.pressTimer = null
+            this.toggle(owner)
+        }, LONG_PRESS)
+    }
+
+    /** touch: a short tap on the sphere shows (or hides) its commands and the live figures */
+    tapEnd(owner: BloomOwner, event: PointerEvent): void {
+        const shortTap = event.pointerType === 'touch' && this.pressTimer !== null
+        this.pressEnd()
+        if (shortTap) this.toggle(owner)
     }
 
     pressEnd(): void {
@@ -660,6 +806,13 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
     pick(petal: PlacedPetal): void {
         if (this.pop?.key === petal.key) {
             this.pop = null
+            return
+        }
+
+        // no room for a sub-menu beside the scene, even made smaller: the large panel instead of a cover
+        if (this.outsideAt(1) < POP_ROOM && roomScale(this.stageWidth, this.viewportWidth / this.scale) === null) {
+            this.$emit('big', { rubrique: petal.rubrique, sub: petal.sub })
+            this.closePop()
             return
         }
 
@@ -695,6 +848,10 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
         this.closePop()
     }
 
+    openBadge(): void {
+        if (this.badge?.kind === 'error') this.$root.$emit('tetris-open', { rubrique: 'console', sub: 'journal' })
+    }
+
     restart(command: string): void {
         this.$store.dispatch('printer/sendGcode', command)
     }
@@ -708,7 +865,7 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
     max-width: 1000px;
     height: 640px;
     margin: 22px auto 0;
-    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
     transform-origin: 50% 0;
 }
 
@@ -742,16 +899,22 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
 .tetris-orbit__core-visual {
     position: absolute;
     inset: 0;
+    z-index: 0;
     pointer-events: none;
     transition:
         opacity 0.6s,
         filter 0.6s;
 }
 
+/* règle d'espace: the rest of the scene only dims a little, never blurred, the percentage stays readable */
 .tetris-orbit--card-focus .tetris-orbit__core-visual,
 .tetris-orbit--card-focus .tetris-orbit__center {
-    opacity: 0.5;
-    filter: blur(2px);
+    opacity: 0.7;
+}
+
+.tetris-orbit--card-focus .tetris-orbit__sat:not(.tetris-orbit__sat--on),
+.tetris-orbit--popped .tetris-orbit__sat:not(.tetris-orbit__sat--on) {
+    opacity: 0.7;
 }
 
 .tetris-orbit__sphere {
@@ -993,8 +1156,7 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
     position: absolute;
     inset: -400px -1200px;
     z-index: 5;
-    background: rgba(8, 6, 3, 0.5);
-    backdrop-filter: blur(5px);
+    background: rgba(8, 6, 3, 0.18);
     opacity: 0;
     pointer-events: none;
     transition: opacity 0.6s;
@@ -1139,8 +1301,8 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
     }
 
     .tetris-orbit__pin {
-        width: 36px;
-        height: 36px;
+        width: 44px;
+        height: 44px;
     }
 }
 
@@ -1208,7 +1370,119 @@ export default class TetrisOrbit extends Mixins(TetrisMixin) {
     }
 }
 
+/* planche 11 · D : a bead of light goes round the ring while it prints, one turn in 20 s */
+.tetris-orbit__bead {
+    transform-origin: 240px 240px;
+    animation: tetris-bead 20s linear infinite;
+}
+
+.tetris-orbit__bead--still {
+    animation-play-state: paused;
+}
+
+.tetris-orbit__sphere--printing {
+    animation: none;
+}
+
+.tetris-orbit__done {
+    opacity: 0;
+    animation: tetris-done 4.2s ease-in-out 1 both;
+}
+
+.tetris-orbit__badge {
+    position: absolute;
+    left: calc(50% + 150px);
+    top: calc(50% - 178px);
+    z-index: 4;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 700 17px var(--t-font-ui, sans-serif);
+    background: rgba(20, 14, 6, 0.92);
+}
+
+.tetris-orbit__badge--error {
+    color: #ff7a5c;
+    border: 1.5px solid #ff4a3a;
+    box-shadow: 0 0 14px rgba(255, 74, 58, 0.45);
+    cursor: pointer;
+}
+
+.tetris-orbit__badge--done {
+    color: #9be6a3;
+    border: 1.5px solid rgba(140, 225, 150, 0.8);
+    cursor: default;
+}
+
+.tetris-orbit__live {
+    position: absolute;
+    z-index: 6;
+    transform: translateY(-50%);
+    padding: 4px 0 4px 14px;
+    border-left: 1px solid rgba(255, 176, 31, 0.35);
+    animation: tetris-live 0.28s ease-out both;
+    pointer-events: none;
+}
+
+.tetris-orbit__live-title {
+    color: #ffb01f;
+    margin-bottom: 6px;
+}
+
+.tetris-orbit__live-row {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    line-height: 1.25;
+}
+
+.tetris-orbit__live-value {
+    white-space: nowrap;
+    font-size: 24px;
+    color: #f3ebdd;
+    min-width: 64px;
+}
+
+.tetris-orbit__live-value--warm {
+    color: #ffb01f;
+}
+
+@keyframes tetris-bead {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes tetris-done {
+    0% {
+        opacity: 0;
+    }
+    15%,
+    60% {
+        opacity: 0.85;
+    }
+    100% {
+        opacity: 0;
+    }
+}
+
+@keyframes tetris-live {
+    from {
+        opacity: 0;
+        transform: translate(-12px, -50%);
+    }
+    to {
+        opacity: 1;
+        transform: translate(0, -50%);
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .tetris-orbit__bead,
+    .tetris-orbit__live,
     .tetris-orbit__sphere,
     .tetris-orbit__arc--pulse,
     .tetris-orbit__flow,

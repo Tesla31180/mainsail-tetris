@@ -82,9 +82,15 @@ const SPARK_MINUTES = 10
  * Temperature card around the sphere (nozzle, bed): the target is set by sliding on the bar,
  * with the arrow keys, or by double-clicking the value to type it. On hover it shows its last 10 minutes.
  */
+/** same as the « Annuler » luciole */
+const UNDO_WINDOW = 5000
+
 @Component
 export default class TetrisTempCard extends Mixins(TetrisMixin) {
     @Prop({ type: String, required: true }) readonly label!: string
+
+    undoFrom: number | null = null
+    undoTimer: ReturnType<typeof setTimeout> | null = null
     /** Klipper heater: extruder, heater_bed */
     @Prop({ type: String, required: true }) readonly heater!: string
     @Prop({ type: Number, default: 0 }) readonly temperature!: number
@@ -160,6 +166,7 @@ export default class TetrisTempCard extends Mixins(TetrisMixin) {
 
     beforeDestroy(): void {
         if (this.keyTimer) clearTimeout(this.keyTimer)
+        if (this.undoTimer) clearTimeout(this.undoTimer)
     }
 
     valueAt(clientX: number): number {
@@ -232,7 +239,17 @@ export default class TetrisTempCard extends Mixins(TetrisMixin) {
     }
 
     setTarget(value: number): void {
+        // successive changes within the undo window go back to the value before the first one
+        if (this.undoFrom === null) this.undoFrom = Math.round(this.target)
+        if (this.undoTimer) clearTimeout(this.undoTimer)
+        this.undoTimer = setTimeout(() => (this.undoFrom = null), UNDO_WINDOW)
+        const previous = this.undoFrom
         this.sendGcode(`SET_HEATER_TEMPERATURE HEATER=${this.heater} TARGET=${Math.round(value)}`)
+        // done at once, undoable a few seconds (planche 11 · F, idée 1)
+        this.$root.$emit('tetris-undo', {
+            text: `${this.label} → ${Math.round(value)} °C`,
+            undo: `SET_HEATER_TEMPERATURE HEATER=${this.heater} TARGET=${previous}`,
+        })
     }
 }
 </script>

@@ -6,10 +6,12 @@
                 :key="fly.id"
                 class="tetris-fly"
                 :class="`tetris-fly--${fly.kind}`"
-                :title="fly.kind === 'error' ? 'Ouvrir la console' : 'Fermer'"
+                :title="fly.undo ? 'Annuler cette action' : fly.kind === 'error' ? 'Ouvrir la console' : 'Fermer'"
                 @click="open(fly)">
                 <i aria-hidden="true" />
                 {{ fly.text }}
+                <span v-if="fly.undo" class="tetris-fly__undo">Annuler</span>
+                <span v-if="fly.undo" class="tetris-fly__clock" aria-hidden="true" />
             </button>
         </transition-group>
     </div>
@@ -21,6 +23,8 @@ import TetrisMixin from '@/components/mixins/tetris'
 import { ServerStateEvent } from '@/store/server/types'
 
 const LIFETIME = 7000
+/** an action that can be undone stays undoable this long (planche 11 · F, idée 1) */
+const UNDO_TIME = 5000
 const MAX_FLIES = 3
 const MAX_LENGTH = 64
 
@@ -30,6 +34,14 @@ interface Fly {
     id: number
     text: string
     kind: FlyKind
+    /** G-code that undoes the action */
+    undo?: string
+}
+
+/** Sent on $root as 'tetris-undo': an action done at once, with the G-code that undoes it */
+export interface TetrisUndo {
+    text: string
+    undo: string
 }
 
 const STATE_MESSAGES: Record<string, { text: string; kind: FlyKind }> = {
@@ -97,11 +109,22 @@ export default class TetrisFireflies extends Mixins(TetrisMixin) {
         if (message) this.add(message, 'info')
     }
 
+    mounted(): void {
+        this.$root.$on('tetris-undo', this.onUndo)
+    }
+
     beforeDestroy(): void {
+        this.$root.$off('tetris-undo', this.onUndo)
         this.timers.forEach((timer) => clearTimeout(timer))
     }
 
-    add(text: string, kind: FlyKind): void {
+    onUndo(action: TetrisUndo): void {
+        // a new action of the same kind replaces the previous offer
+        this.flies = this.flies.filter((fly) => fly.text.split(' → ')[0] !== action.text.split(' → ')[0] || !fly.undo)
+        this.add(action.text, 'info', action.undo)
+    }
+
+    add(text: string, kind: FlyKind, undo?: string): void {
         const clean = text.replace(/<[^>]+>/g, '').trim()
         if (!clean) return
 
@@ -109,9 +132,10 @@ export default class TetrisFireflies extends Mixins(TetrisMixin) {
             id: ++this.counter,
             text: clean.length > MAX_LENGTH ? clean.slice(0, MAX_LENGTH - 1) + '…' : clean,
             kind,
+            undo,
         }
         this.flies = [...this.flies, fly].slice(-MAX_FLIES)
-        this.timers.push(setTimeout(() => this.remove(fly.id), LIFETIME))
+        this.timers.push(setTimeout(() => this.remove(fly.id), undo ? UNDO_TIME : LIFETIME))
     }
 
     remove(id: number): void {
@@ -120,6 +144,7 @@ export default class TetrisFireflies extends Mixins(TetrisMixin) {
 
     open(fly: Fly): void {
         this.remove(fly.id)
+        if (fly.undo) this.sendGcode(fly.undo)
         if (fly.kind === 'error') this.$root.$emit('tetris-open', { rubrique: 'console', sub: 'journal' })
     }
 }
@@ -159,6 +184,13 @@ export default class TetrisFireflies extends Mixins(TetrisMixin) {
     backdrop-filter: blur(10px);
     box-shadow: 0 0 22px rgba(255, 176, 31, 0.18);
     cursor: pointer;
+    position: relative;
+}
+
+@media (pointer: coarse) {
+    .tetris-fly {
+        height: 44px;
+    }
 }
 
 .tetris-fly i {
@@ -178,6 +210,30 @@ export default class TetrisFireflies extends Mixins(TetrisMixin) {
 .tetris-fly--error i {
     background: #ff5e1a;
     box-shadow: 0 0 8px #ff5e1a;
+}
+
+.tetris-fly__undo {
+    margin-left: 6px;
+    color: #ffb01f;
+    font-weight: 700;
+}
+
+.tetris-fly__clock {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 3px;
+    height: 2px;
+    border-radius: 1px;
+    background: #ffb01f;
+    transform-origin: 0 50%;
+    animation: tetris-fly-clock 5s linear both;
+}
+
+@keyframes tetris-fly-clock {
+    to {
+        transform: scaleX(0);
+    }
 }
 
 .tetris-fly--done {

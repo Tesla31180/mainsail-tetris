@@ -5,16 +5,23 @@
             <tetris-header :compact="largeOpen" @home="closeSheet" />
         </div>
 
-        <main v-show="!largeOpen" class="tetris-page__main" :class="{ 'tetris-page__main--front': popFocus }">
+        <main
+            v-show="!largeOpen"
+            class="tetris-page__main"
+            :class="{ 'tetris-page__main--front': popFocus || orbitActive }">
             <tetris-orbit
                 :scale="orbitScale"
                 :shrunk="sheetOpen"
                 @focus="popFocus = $event"
+                @active="orbitActive = $event"
                 @big="openLarge"
                 @detach="detachFromPop" />
         </main>
 
-        <div v-show="!largeOpen" class="tetris-page__widgets">
+        <div
+            v-show="!largeOpen"
+            class="tetris-page__widgets"
+            :class="{ 'tetris-page__widgets--behind': popFocus || orbitActive }">
             <tetris-widget
                 v-for="widget in widgets"
                 :key="widget.id"
@@ -186,6 +193,8 @@ export default class TetrisPage extends Mixins(BaseMixin) {
     guidesY: number[] = []
     /** a sub-menu of the home page is open: the page comes in front of the detached sections */
     popFocus = false
+    /** petals or a sub-menu of the home page are out: the detached sections step back (règle d'espace) */
+    orbitActive = false
     solveTimer: ReturnType<typeof setTimeout> | null = null
 
     get layout(): TetrisLayout {
@@ -673,11 +682,16 @@ export default class TetrisPage extends Mixins(BaseMixin) {
     height: 1px;
 }
 
+.tetris-page__widgets--behind {
+    opacity: 0.25;
+}
+
 .tetris-page__widgets {
     position: fixed;
     inset: 0;
     z-index: 2;
     pointer-events: none;
+    transition: opacity 0.2s;
 }
 
 .tetris-page__widgets > * {

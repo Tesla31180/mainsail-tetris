@@ -227,7 +227,14 @@ export default class TetrisCleaning extends Mixins(TetrisMixin) {
     }
 
     keep(): void {
+        const before = this.saved
         this.sendGcode(saveCommand(this.axis, this.values))
+        if (before) {
+            this.$root.$emit('tetris-undo', {
+                text: `Nettoyage ${this.axisName} → par défaut`,
+                undo: saveCommand(this.axis, before),
+            })
+        }
         this.kept = true
         setTimeout(() => (this.kept = false), KEPT_FEEDBACK)
     }
