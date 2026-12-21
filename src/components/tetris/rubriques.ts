@@ -15,6 +15,7 @@ export type TetrisView =
     | 'actions'
     | 'pid'
     | 'cleaning'
+    | 'tune'
     | 'print-controls'
     | 'zoffset'
     | 'pause-layer'
@@ -78,7 +79,6 @@ export const RUBRIQUES: TetrisRubrique[] = [
         subs: [
             { id: 'etat', label: 'Pause', desc: 'Pause, reprise, annulation', view: 'print-state' },
             { id: 'controle', label: 'Vitesse & débit', desc: 'Vitesse, débit, ventilateur', view: 'print-controls' },
-            { id: 'zoffset', label: 'Décalage Z', desc: 'Premières couches en direct', view: 'zoffset' },
             { id: 'couche', label: 'Pause à la couche', desc: 'Prévoir un arrêt', view: 'pause-layer' },
         ],
     },
@@ -89,6 +89,13 @@ export const RUBRIQUES: TetrisRubrique[] = [
         subs: [
             { id: 'deplacer', label: 'Toolhead', desc: 'Déplacer, origine', view: 'toolhead' },
             { id: 'extrudeur', label: 'Extrudeur', desc: 'Pousser, tirer le filament', view: 'extrude' },
+            {
+                id: 'reglages',
+                label: 'Réglages extrudeur',
+                desc: 'Pressure advance, rétraction',
+                view: 'tune',
+                option: 'extruder',
+            },
             { id: 'buffer', label: 'Buffer', desc: 'XIAO RP2040 · tracker, T0 et T1', view: 'buffer' },
         ],
     },
@@ -133,6 +140,8 @@ export const RUBRIQUES: TetrisRubrique[] = [
         icon: 'M3 17l5-4 4 3 4-6 5 5M3 21h18',
         subs: [
             { id: 'maillage', label: 'Maillage', desc: 'Profil chargé', view: 'mesh' },
+            // the babystep itself is on the Plateau card; here: keep it for the next prints
+            { id: 'zoffset', label: 'Décalage Z', desc: 'Garder le babystep', view: 'zoffset' },
             { id: 'maillage3d', label: 'Maillage 3D', desc: 'Relief du plateau', view: 'mesh3d', large: true },
             {
                 id: 'calibration',
@@ -231,6 +240,13 @@ export const RUBRIQUES: TetrisRubrique[] = [
         icon: 'M14 7a4 4 0 0 0-5 5l-5 5 3 3 5-5a4 4 0 0 0 5-5l-3 3-3-3z',
         subs: [
             { id: 'systeme', label: 'Système', desc: 'Services, limites, journaux', view: 'system', large: true },
+            {
+                id: 'mouvement',
+                label: 'Mouvement',
+                desc: 'Accélération, corners, input shaper',
+                view: 'tune',
+                option: 'motion',
+            },
             { id: 'cartes', label: 'Cartes', desc: 'SKR, XIAO, Pi', view: 'boards' },
             { id: 'maj', label: 'Mises à jour', desc: 'Flash par USB, logiciels', view: 'updates' },
         ],

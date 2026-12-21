@@ -33,6 +33,7 @@
         <tetris-toolhead v-else-if="sub.view === 'toolhead'" />
         <tetris-extrude v-else-if="sub.view === 'extrude'" />
         <tetris-cleaning v-else-if="sub.view === 'cleaning'" />
+        <tetris-tune v-else-if="sub.view === 'tune'" :kind="sub.option || 'motion'" />
         <tetris-pid v-else-if="sub.view === 'pid'" :heater="sub.option || 'extruder'" />
     </div>
 </template>
@@ -71,6 +72,7 @@ import TetrisToolhead from '@/components/tetris/views/TetrisToolhead.vue'
 import TetrisExtrude from '@/components/tetris/views/TetrisExtrude.vue'
 import TetrisPid from '@/components/tetris/views/TetrisPid.vue'
 import TetrisCleaning from '@/components/tetris/views/TetrisCleaning.vue'
+import TetrisTune from '@/components/tetris/views/TetrisTune.vue'
 
 /** Content of a sub-menu, shared by the sub-menus of the home page, the panels and the detached sections */
 @Component({
@@ -106,6 +108,7 @@ import TetrisCleaning from '@/components/tetris/views/TetrisCleaning.vue'
         TetrisExtrude,
         TetrisPid,
         TetrisCleaning,
+        TetrisTune,
     },
 })
 export default class TetrisView extends Vue {

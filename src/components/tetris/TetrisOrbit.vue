@@ -164,7 +164,11 @@
                 :target="bed.target"
                 :max-temp="bedMax"
                 :expanded="owner === 'plateau'" />
-            <tetris-tool-card v-else :tool="card.id === 't0' ? tools[0] : tools[1]" :buffer-found="bufferFound" />
+            <tetris-bed-extras v-if="card.id === 'plateau'" />
+            <tetris-tool-card
+                v-if="card.id === 't0' || card.id === 't1'"
+                :tool="card.id === 't0' ? tools[0] : tools[1]"
+                :buffer-found="bufferFound" />
         </div>
 
         <div class="tetris-orbit__veil" :class="{ 'tetris-orbit__veil--on': pop !== null }" @click="closePop" />
@@ -241,6 +245,7 @@
 import { Component, Mixins, Prop, Ref, Vue, Watch } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import TetrisTempCard from '@/components/tetris/TetrisTempCard.vue'
+import TetrisBedExtras from '@/components/tetris/TetrisBedExtras.vue'
 import TetrisToolCard from '@/components/tetris/TetrisToolCard.vue'
 import TetrisPop from '@/components/tetris/TetrisPop.vue'
 import TetrisFireflies from '@/components/tetris/TetrisFireflies.vue'
@@ -309,7 +314,7 @@ interface PopState {
  * a petal opens its sub-menu next to it, which can be detached in the background or opened as a large panel.
  */
 @Component({
-    components: { TetrisTempCard, TetrisToolCard, TetrisPop, TetrisFireflies },
+    components: { TetrisTempCard, TetrisBedExtras, TetrisToolCard, TetrisPop, TetrisFireflies },
 })
 export default class TetrisOrbit extends Mixins(TetrisMixin) {
     /** Scale of the stage, smaller when a panel is open or the screen is short */

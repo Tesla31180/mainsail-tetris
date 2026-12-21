@@ -23,6 +23,14 @@
                     @click="range = option.id">
                     {{ option.label }}
                 </button>
+                <button
+                    class="chip"
+                    :class="{ 'chip--on': frozen !== null }"
+                    :aria-pressed="frozen !== null ? 'true' : 'false'"
+                    :title="frozen ? 'Reprendre le direct' : 'Figer la courbe pour la lire'"
+                    @click="togglePause">
+                    {{ frozen ? '▶ Reprendre' : '❚❚ Pause' }}
+                </button>
             </div>
         </div>
 
@@ -78,6 +86,14 @@
                     </div>
                 </div>
             </template>
+            <span
+                v-for="mark in marks"
+                :key="mark.key"
+                class="tetris-chart__mark"
+                :style="{ left: mark.left, top: mark.top }"
+                :title="mark.text"
+                role="img"
+                :aria-label="mark.text" />
             <div v-if="!points.length" class="tetris-chart__empty mono">Pas encore de relevés</div>
         </div>
         <div class="tetris-chart__axis">
@@ -92,6 +108,7 @@ import { Component, Mixins, Prop, Ref } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import { PrinterTempHistoryStateSourceEntry } from '@/store/printer/tempHistory/types'
 import { formatClock, formatNumber, ORANGE, SERIE_BLUE, YELLOW } from '@/components/tetris/helpers'
+import { findMarks } from '@/components/tetris/chartMarks'
 
 const MAX_POINTS = 300
 const MINUTE = 60 * 1000
@@ -121,6 +138,8 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     range: RangeId = '30'
     hidden: string[] = []
     hover: number | null = null
+    /** Pause: the curve stops scrolling so it can be read */
+    frozen: PrinterTempHistoryStateSourceEntry[] | null = null
 
     ranges: { id: RangeId; label: string }[] = [
         { id: '10', label: '10 min' },
@@ -158,7 +177,32 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     }
 
     get source(): PrinterTempHistoryStateSourceEntry[] {
-        return this.$store.state.printer.tempHistory?.source ?? []
+        return this.frozen ?? this.$store.state.printer.tempHistory?.source ?? []
+    }
+
+    togglePause(): void {
+        this.frozen = this.frozen ? null : [...(this.$store.state.printer.tempHistory?.source ?? [])]
+    }
+
+    /** Points where a heater drifted from its target after reaching it (> 8 °C for > 10 s) */
+    get marks(): { key: string; left: string; top: string; text: string }[] {
+        if (!this.points.length) return []
+        const entries = this.source.filter((entry) => entry.date.getTime() >= this.startTime)
+        const first = this.points[0].date.getTime()
+        const last = this.points.at(-1)?.date.getTime() ?? first
+        const span = Math.max(1, last - first)
+
+        return this.targetSeries.flatMap((serie) =>
+            findMarks(entries, `${serie.key}-temperature`, serie.targetKey ?? '').map((mark) => {
+                const sign = mark.deviation > 0 ? '+' : '−'
+                return {
+                    key: `${serie.key}-${mark.date.getTime()}`,
+                    left: (((mark.date.getTime() - first) / span) * 100).toFixed(2) + '%',
+                    top: this.yPct(mark.temperature),
+                    text: `${serie.label} : ${sign}${Math.abs(Math.round(mark.deviation))} °C de la consigne à ${formatClock(mark.date)}`,
+                }
+            })
+        )
     }
 
     get startTime(): number {
@@ -373,6 +417,17 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
 </script>
 
 <style scoped>
+.tetris-chart__mark {
+    position: absolute;
+    z-index: 2;
+    width: 11px;
+    height: 11px;
+    margin: -5.5px 0 0 -5.5px;
+    border-radius: 50%;
+    background: #ff5e1a;
+    box-shadow: 0 0 0 5px rgba(255, 94, 26, 0.22);
+}
+
 .tetris-chart__bar {
     display: flex;
     justify-content: space-between;

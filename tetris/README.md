@@ -79,6 +79,14 @@ On y ajoute la mise en page « Tetris » validée le 13/12/2026, sans retirer au
    - « Annuler » 5 s au lieu des confirmations (températures, nettoyage « garder par défaut ») ; annulation
      d'impression avec « Annuler l'impression » / « Continuer » ;
    - au doigt : cibles de 44 px ; pétales et sous-menus : 280 ms à l'aller, 160 ms au retour.
+7. ✅ **Planche 11, partie réglages (2.20.0-tetris.7, 21/12/2026)** — fork remis à niveau sur Mainsail 2.20.0 :
+   - carte Plateau : babystep Z en règle à glisser (molette, ↑ ↓, 1 cran = 0,005 mm, double-clic = 0) et pompe à
+     vide `ssr_vacuum` (grains de lumière quand elle tourne, confirmation pour la couper en impression) ;
+     Impression › Décalage Z devient Plateau › Décalage Z (garder le babystep pour les prochaines) ;
+   - Machine › Mouvement et Tête › Réglages extrudeur : tableau config / en cours / nouveau, commandes SET_ affichées,
+     Appliquer (avec Annuler 5 s), Revenir à la config, ligne à coller (printer.cfg ou _MATERIAUX) ;
+   - Courbes : point braise quand la buse ou le plateau s'écarte de plus de 8 °C pendant plus de 10 s après avoir
+     atteint sa consigne ; bouton Pause pour figer la courbe.
 4. ✅ Script d'installation (`tetris/install/install_tetris.sh`, Mainsail d'origine gardé sur le port 8080 — ou le
    premier libre parmi 8081, 8082, 8888 si la webcam occupe 8080 —, retour arrière avec `--retour`) et PDF
    détaillé pour débutant (13/12/2026).
