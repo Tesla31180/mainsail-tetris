@@ -55,6 +55,8 @@ describe('fiches de réglage', () => {
     it('babysteps by notches of 0,005 mm', () => {
         expect(babystepCommand(1)).toBe('SET_GCODE_OFFSET Z_ADJUST=0.005 MOVE=1')
         expect(babystepCommand(-3)).toBe('SET_GCODE_OFFSET Z_ADJUST=-0.015 MOVE=1')
+        expect(babystepCommand(1, 0.05)).toBe('SET_GCODE_OFFSET Z_ADJUST=0.05 MOVE=1')
+        expect(babystepCommand(-2, 0.01)).toBe('SET_GCODE_OFFSET Z_ADJUST=-0.02 MOVE=1')
         expect(formatOffset(0.025)).toBe('+0,025')
         expect(formatOffset(-0.01)).toBe('−0,010')
         expect(formatOffset(0)).toBe('0,000')

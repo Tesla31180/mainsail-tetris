@@ -36,6 +36,13 @@
                 @click="nudge(1)">
                 ↑
             </button>
+            <button
+                class="mono tetris-bed__size"
+                :title="`Cran de ${stepText} mm : clic pour changer`"
+                :aria-label="`Taille du cran : ${stepText} mm, clic pour changer`"
+                @click="nextStep">
+                {{ stepText }}
+            </button>
         </div>
 
         <div class="tetris-bed__vac">
@@ -72,7 +79,18 @@
 import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import ZoffsetMixin from '@/components/mixins/zoffset'
-import { babystepCommand, BABYSTEP, formatOffset, VACUUM_PIN } from '@/components/tetris/bed'
+import { babystepCommand, BABYSTEP, BABYSTEPS, formatOffset, VACUUM_PIN } from '@/components/tetris/bed'
+
+const STEP_KEY = 'tetris.babystep'
+
+function savedStep(): number {
+    try {
+        const value = Number(localStorage.getItem(STEP_KEY))
+        return BABYSTEPS.includes(value) ? value : BABYSTEP
+    } catch {
+        return BABYSTEP
+    }
+}
 
 /** one notch of the ruler for this many pixels of drag */
 const PX_PER_NOTCH = 12
@@ -87,9 +105,24 @@ export default class TetrisBedExtras extends Mixins(TetrisMixin, ZoffsetMixin) {
     pending = 0
     dragY: number | null = null
     askVacuumOff = false
+    /** size of one notch, in mm, remembered in this browser */
+    step = savedStep()
+
+    get stepText(): string {
+        return String(this.step).replace('.', ',')
+    }
+
+    nextStep(): void {
+        this.step = BABYSTEPS[(BABYSTEPS.indexOf(this.step) + 1) % BABYSTEPS.length]
+        try {
+            localStorage.setItem(STEP_KEY, String(this.step))
+        } catch {
+            // private browsing: the choice is just not remembered
+        }
+    }
 
     get shown(): number {
-        return Math.round((this.z_gcode_offset + this.pending * BABYSTEP) * 1000) / 1000
+        return Math.round((this.z_gcode_offset + this.pending * this.step) * 1000) / 1000
     }
 
     get offsetText(): string {
@@ -97,7 +130,7 @@ export default class TetrisBedExtras extends Mixins(TetrisMixin, ZoffsetMixin) {
     }
 
     get rulerShift(): number {
-        return Math.round((this.shown / BABYSTEP) * 6) % 12
+        return Math.round((this.shown / this.step) * 6) % 12
     }
 
     get vacuumFound(): boolean {
@@ -116,11 +149,11 @@ export default class TetrisBedExtras extends Mixins(TetrisMixin, ZoffsetMixin) {
 
     send(notches: number): void {
         if (!notches) return
-        const command = babystepCommand(notches)
+        const command = babystepCommand(notches, this.step)
         this.sendGcode(command)
         this.$root.$emit('tetris-undo', {
-            text: `Babystep Z → ${formatOffset(this.z_gcode_offset + notches * BABYSTEP)}`,
-            undo: babystepCommand(-notches),
+            text: `Babystep Z → ${formatOffset(this.z_gcode_offset + notches * this.step)}`,
+            undo: babystepCommand(-notches, this.step),
         })
     }
 
@@ -199,15 +232,15 @@ export default class TetrisBedExtras extends Mixins(TetrisMixin, ZoffsetMixin) {
 .tetris-bed__z {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
 }
 
 .tetris-bed__label {
-    width: 14px;
+    width: 10px;
 }
 
 .tetris-bed__step {
-    width: 30px;
+    width: 26px;
     height: 30px;
     flex: none;
     border-radius: 9px;
@@ -217,8 +250,24 @@ export default class TetrisBedExtras extends Mixins(TetrisMixin, ZoffsetMixin) {
     cursor: pointer;
 }
 
+.tetris-bed__size {
+    flex: none;
+    width: 38px;
+    padding: 0;
+    height: 30px;
+    border-radius: 9px;
+    border: 1px solid rgba(255, 176, 31, 0.35);
+    background: transparent;
+    color: #ffd27a;
+    font-size: 10px;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+}
+
 .tetris-bed__ruler {
     flex: 1;
+    min-width: 0;
+    overflow: hidden;
     height: 34px;
     border-radius: 9px;
     border: 1px solid rgba(255, 176, 31, 0.32);
@@ -233,7 +282,8 @@ export default class TetrisBedExtras extends Mixins(TetrisMixin, ZoffsetMixin) {
 }
 
 .tetris-bed__value {
-    font-size: 20px;
+    font-size: 16px;
+    white-space: nowrap;
     color: #f3ebdd;
     background: rgba(20, 14, 6, 0.85);
     padding: 0 6px;
@@ -356,6 +406,10 @@ export default class TetrisBedExtras extends Mixins(TetrisMixin, ZoffsetMixin) {
 
     .tetris-bed__step {
         width: 44px;
+    }
+
+    .tetris-bed__size {
+        height: 44px;
     }
 }
 
