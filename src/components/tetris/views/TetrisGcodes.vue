@@ -1,49 +1,44 @@
 <template>
-    <div>
+    <div class="t-col">
         <input
             v-model="search"
-            class="field tetris-files__search"
-            placeholder="Chercher un fichier…"
-            aria-label="Chercher" />
-        <div class="scroll tetris-files__list">
-            <button
-                v-for="file in shownFiles"
-                :key="file.full_filename"
-                class="act tetris-files__row"
-                :disabled="printerIsPrinting && !isCurrent(file)"
-                @click="open(file)">
-                <span class="tetris-files__names">
-                    <span>{{ displayName(file) }}</span>
-                    <span class="mono tetris-files__hint">{{ fileHint(file) }}</span>
+            class="field"
+            type="search"
+            placeholder="Chercher une pièce"
+            aria-label="Chercher une pièce" />
+        <div class="t-pieces">
+            <div v-for="file in shownFiles" :key="file.full_filename" class="t-line">
+                <span>
+                    <b>{{ displayName(file) }}</b>
+                    <span class="soft">{{ fileHint(file) }}</span>
                 </span>
-                <span class="mono" :style="{ color: isCurrent(file) ? '#FFB01F' : '#A89B85' }">
-                    {{ fileTag(file) }}
-                </span>
-            </button>
-            <div v-if="!shownFiles.length" class="empty">{{ emptyText }}</div>
+                <span v-if="isCurrent(file)" class="t-hot">en cours</span>
+                <button v-else class="act" :disabled="printerIsPrinting" @click="openLaunch(file)">Imprimer</button>
+            </div>
         </div>
-        <p v-if="printerIsPrinting" class="note tetris-files__note">Impression en cours : lancement désactivé.</p>
-        <tetris-start-dialog v-model="showStartPrintDialog" :file="activeFile" />
+        <div v-if="!shownFiles.length" class="empty">{{ emptyText }}</div>
+        <div class="t-row">
+            <button class="act" @click="$refs.upload.click()">Ajouter un fichier</button>
+            <input ref="upload" type="file" accept=".gcode,.g,.gco,.ufp,.nc" multiple hidden @change="onPicked" />
+        </div>
+        <p class="note">Ou glisse un G-code n’importe où dans la page.</p>
+        <p v-if="printerIsPrinting" class="note">« Imprimer » attend la fin de l’impression en cours.</p>
     </div>
 </template>
 
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
-import TetrisStartDialog from '@/components/tetris/views/TetrisStartDialog.vue'
 import { FileStateGcodefile } from '@/store/files/types'
+import { getUploadLoadingName } from '@/store/files/helpers'
 import { formatDuration } from '@/components/tetris/helpers'
 
 const MAX_FILES = 40
 
-/** Fichiers › G-codes: newest files first, a click opens the start dialog of Mainsail */
-@Component({
-    components: { TetrisStartDialog },
-})
+/** Fichiers › À imprimer: newest files first */
+@Component
 export default class TetrisGcodes extends Mixins(TetrisMixin) {
     search = ''
-    showStartPrintDialog = false
-    activeFile: FileStateGcodefile | null = null
 
     get files(): FileStateGcodefile[] {
         const files: FileStateGcodefile[] = this.$store.getters['files/allGcodeFiles'] ?? []
@@ -82,65 +77,19 @@ export default class TetrisGcodes extends Mixins(TetrisMixin) {
         if (file.filament_type) parts.push(file.filament_type.split(';')[0])
         if (!parts.length) parts.push(new Date(file.modified).toLocaleDateString('fr-FR'))
 
-        return parts.join(' · ')
+        if (file.count_printed > 0) parts.push(file.last_status === 'completed' ? 'déjà réussie' : 'à refaire')
+
+        return parts.join(', ')
     }
 
-    fileTag(file: FileStateGcodefile): string {
-        if (this.isCurrent(file)) return 'en cours'
-        if (file.count_printed > 0)
-            return file.last_status === 'completed' ? `imprimé ${file.count_printed}×` : 'à refaire'
-
-        return 'nouveau'
-    }
-
-    open(file: FileStateGcodefile): void {
-        if (this.isCurrent(file)) return
-
-        this.activeFile = file
-        this.showStartPrintDialog = true
+    async onPicked(event: Event): Promise<void> {
+        const input = event.target as HTMLInputElement
+        const files = [...(input.files ?? [])]
+        input.value = ''
+        await this.$store.dispatch('files/uploadFiles', {
+            files: files.map((file) => ({ file, path: '', root: 'gcodes' })),
+            loading: getUploadLoadingName('gcodes'),
+        })
     }
 }
 </script>
-
-<style scoped>
-.tetris-files__search {
-    width: 100%;
-    height: 40px;
-    margin-bottom: 10px;
-    font-family: 'Urbanist Variable', sans-serif;
-}
-
-.tetris-files__list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-height: 300px;
-    padding-right: 4px;
-}
-
-.tetris-files__row {
-    flex: none;
-    min-height: 54px;
-}
-
-.tetris-files__names {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-}
-
-.tetris-files__names > span:first-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.tetris-files__hint {
-    font-size: 10px;
-}
-
-.tetris-files__note {
-    margin: 10px 0 0;
-}
-</style>

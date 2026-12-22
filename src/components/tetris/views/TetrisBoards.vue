@@ -7,7 +7,9 @@
                 <div class="tetris-boards__note" :style="{ color: board.noteColor }">{{ board.note }}</div>
             </div>
         </div>
-        <p class="note tetris-boards__foot">Comparer les versions et flasher : Machine › Mises à jour.</p>
+        <div class="t-row tetris-boards__foot">
+            <button v-if="hasCommand('MCU_VERSIONS')" class="act" @click="versions">Comparer les versions</button>
+        </div>
     </div>
 </template>
 
@@ -72,6 +74,11 @@ export default class TetrisBoards extends Mixins(TetrisMixin) {
         return cards
     }
 
+    versions(): void {
+        this.sendGcode('MCU_VERSIONS')
+        this.say('La réponse arrive dans la console.')
+    }
+
     /** Firmware version of the buffer, if the Klipper module publishes it */
     get xiaoVersion(): string | null {
         const buffer = this.bufferSources.buffer
@@ -90,7 +97,7 @@ export default class TetrisBoards extends Mixins(TetrisMixin) {
 }
 
 .tetris-boards__note {
-    font-size: 13px;
+    font-size: var(--t-small);
     margin-top: 6px;
 }
 

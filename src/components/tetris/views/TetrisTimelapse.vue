@@ -1,5 +1,5 @@
 <template>
-    <div class="tetris-tl" :class="{ 'tetris-tl--compact': compact }">
+    <div class="tetris-tl">
         <div v-if="!available" class="empty">
             Le module timelapse de Moonraker n’est pas installé (section [timelapse] absente de moonraker.conf).
         </div>
@@ -10,7 +10,7 @@
                     <span class="note">{{ frameText }}</span>
                 </div>
                 <div class="scroll tetris-tl__list">
-                    <div v-for="video in shownVideos" :key="video.filename" class="card tetris-tl__video">
+                    <div v-for="video in videos" :key="video.filename" class="card tetris-tl__video">
                         <div class="tetris-tl__thumb">
                             <img
                                 v-if="video.thumbnail && !brokenThumbs.includes(video.filename)"
@@ -25,9 +25,8 @@
                         </div>
                         <div class="t-row">
                             <a class="chip" :href="video.url" target="_blank" rel="noopener">▶ Voir</a>
-                            <a v-if="!compact" class="chip" :href="video.url" :download="video.filename">↓</a>
+                            <a class="chip" :href="video.url" :download="video.filename">↓</a>
                             <button
-                                v-if="!compact"
                                 class="chip"
                                 :class="{ 'chip--danger': armed === video.filename }"
                                 @click="remove(video.filename)">
@@ -39,7 +38,7 @@
                 </div>
             </section>
 
-            <section v-if="!compact" class="tetris-tl__settings">
+            <section class="tetris-tl__settings">
                 <div class="mono tetris-tl__title">Réglages</div>
                 <div v-for="toggle in toggles" :key="toggle.key" class="tetris-tl__setting">
                     <span>
@@ -112,7 +111,7 @@
                 </div>
 
                 <div class="grid-actions tetris-tl__actions">
-                    <button class="act act--primary" :disabled="!canRender" @click="render">
+                    <button class="act act--primary" :disabled="!canRender" @click="renderVideo">
                         {{ renderText }}
                         <span class="mono">{{ lastFrame.count || 0 }} image(s)</span>
                     </button>
@@ -128,7 +127,7 @@
 </template>
 
 <script lang="ts">
-import { Component, Mixins, Prop } from 'vue-property-decorator'
+import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import { escapePath, formatFilesize, splitExtension } from '@/plugins/helpers'
 import { FileStateDirectoryListing, FileStateFile } from '@/store/files/types'
@@ -136,7 +135,6 @@ import { TimelapseSettings, TimelapseWritableSettings } from '@/types/moonraker/
 import { ServerTimelapseStateLastFrame, ServerTimelapseStateRendering } from '@/store/server/timelapse/types'
 
 const ROOT = 'timelapse'
-const COMPACT_VIDEOS = 3
 const CONFIRM_TIMEOUT = 4000
 
 type ToggleKey = 'enabled' | 'autorender' | 'parkhead' | 'variable_fps'
@@ -144,8 +142,6 @@ type ToggleKey = 'enabled' | 'autorender' | 'parkhead' | 'variable_fps'
 /** Caméra › Timelapse: the videos and the main settings of moonraker-timelapse */
 @Component
 export default class TetrisTimelapse extends Mixins(TetrisMixin) {
-    @Prop({ type: Boolean, default: false }) readonly compact!: boolean
-
     armed: string | null = null
     brokenThumbs: string[] = []
     armTimer: ReturnType<typeof setTimeout> | null = null
@@ -233,10 +229,6 @@ export default class TetrisTimelapse extends Mixins(TetrisMixin) {
             .sort((a, b) => b.time - a.time)
     }
 
-    get shownVideos() {
-        return this.compact ? this.videos.slice(0, COMPACT_VIDEOS) : this.videos
-    }
-
     mounted(): void {
         if (this.available && !this.$store.getters['files/isDirectoryLoaded'](ROOT)) {
             this.$store.dispatch('files/loadDirectory', ROOT)
@@ -260,7 +252,7 @@ export default class TetrisTimelapse extends Mixins(TetrisMixin) {
         }
     }
 
-    async render(): Promise<void> {
+    async renderVideo(): Promise<void> {
         this.busy = true
         this.message = 'Montage lancé, la vidéo apparaîtra dans la liste.'
         try {
@@ -313,10 +305,6 @@ export default class TetrisTimelapse extends Mixins(TetrisMixin) {
     gap: 18px;
     height: 100%;
     min-height: 0;
-}
-
-.tetris-tl--compact {
-    grid-template-columns: minmax(0, 1fr);
 }
 
 .tetris-tl__files {

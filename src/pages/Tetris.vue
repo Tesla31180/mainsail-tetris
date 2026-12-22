@@ -1,116 +1,166 @@
 <template>
-    <div ref="root" class="tetris">
-        <tetris-background />
-        <div ref="header" data-obs="1" class="tetris-page__header">
-            <tetris-header :compact="largeOpen" @home="closeSheet" />
+    <div
+        ref="root"
+        class="tetris"
+        :class="{ 'tetris--phone': size.phone, 'tetris--offline': !online, 'tetris--open': page !== null }"
+        :style="{ '--s': size.scale }"
+        @pointerdown="onDown"
+        @click="onClick"
+        @dragenter="onDragOver"
+        @dragover="onDragOver"
+        @dragleave="onDragLeave"
+        @drop="onDrop">
+        <div ref="stage" class="tetris__stage" :style="stageStyle">
+            <canvas ref="canvas" aria-hidden="true" />
+
+            <tetris-name v-show="!(size.phone && page)" />
+            <div class="t-top">
+                <button v-if="saveConfigPending && online" class="act act--small" @click="saveConfig">
+                    {{ confirming === 'save' ? 'Confirmer' : 'Enregistrer la config' }}
+                </button>
+                <button class="t-stop" :class="{ 't-stop--dead': !online }" @click="stop">Arrêt d’urgence</button>
+            </div>
+            <tetris-toast />
+
+            <div data-mv="pct" class="t-mv t-percent" aria-live="off">
+                <span v-if="word" class="t-percent__word" :class="`t-percent__word--${mode}`">{{ word }}</span>
+                <span v-else class="dot">
+                    {{ percentText }}
+                    <span class="t-unit">%</span>
+                </span>
+            </div>
+            <div data-mv="rest" class="t-mv t-rest" :class="{ 't-rest--slim': layout !== 'home' }">
+                <div>{{ rest }}</div>
+                <div v-if="layout === 'home' || (layout === 'small' && !size.phone)" class="soft">{{ note }}</div>
+            </div>
+
+            <tetris-readout
+                v-for="item in readouts"
+                :key="item.id"
+                :data-mv="item.id"
+                class="t-mv"
+                v-bind="item.props"
+                :width="geo.readoutWidth"
+                @open="toggle(item.page)"
+                @change="item.set($event)" />
+
+            <nav class="t-subs" aria-label="Pages de la rubrique">
+                <button
+                    v-for="(sub, index) in layout === 'editor' ? [] : subs"
+                    :key="`${rubriqueId}/${sub.id}`"
+                    :data-mv="size.phone ? null : `m${index}`"
+                    class="t-sub"
+                    :class="{ 't-mv': !size.phone }"
+                    :style="{ animationDelay: `${index * 0.05}s` }"
+                    :aria-current="index === activeSub ? 'page' : null"
+                    @click="go(`${rubriqueId}/${sub.id}`)">
+                    {{ sub.label }}
+                </button>
+            </nav>
+
+            <section
+                ref="panel"
+                class="t-panel"
+                :class="{ 't-panel--editor': editing }"
+                :style="panelStyle"
+                tabindex="-1"
+                role="region"
+                :aria-label="shownPage ? shownPage.sub.label : null">
+                <template v-if="shownPage">
+                    <div class="t-panel__head">
+                        <h2>{{ shownPage.sub.label }}</h2>
+                        <div v-if="shownPage.sub.parts.length > 1" class="t-tabs" role="group" aria-label="Vues">
+                            <button
+                                v-for="part in shownPage.sub.parts"
+                                :key="part.id"
+                                class="t-tab"
+                                :aria-pressed="part.id === shownPart.id ? 'true' : 'false'"
+                                @click="part_ = part.id">
+                                {{ part.label }}
+                            </button>
+                        </div>
+                        <button
+                            v-if="windowId && !size.phone"
+                            class="act act--small t-panel__keep"
+                            @click="toggleWindow(windowId)">
+                            {{ isKept(windowId) ? 'Retirer de l’accueil' : 'Garder sur l’accueil' }}
+                        </button>
+                        <button class="t-close" aria-label="Fermer" @click="go(null)">×</button>
+                    </div>
+                    <div class="t-panel__body scroll">
+                        <tetris-view :key="`${shown}/${shownPart.id}`" :part="shownPart" />
+                    </div>
+                </template>
+            </section>
+
+            <template v-if="!size.phone">
+                <tetris-window
+                    v-for="item in windows"
+                    v-show="!page"
+                    :id="item.id"
+                    :key="item.id"
+                    :x="item.x"
+                    :y="item.y"
+                    @grab="grab(item, $event)"
+                    @nudge="nudge(item, $event)"
+                    @remove="toggleWindow(item.id)" />
+            </template>
+
+            <nav class="t-nav" aria-label="Rubriques">
+                <button
+                    v-for="rubrique in rubriques"
+                    :key="rubrique.id"
+                    :aria-pressed="rubrique.id === rubriqueId ? 'true' : 'false'"
+                    @click="toggle(`${rubrique.id}/${rubrique.subs[0].id}`)">
+                    {{ rubrique.label }}
+                </button>
+            </nav>
+            <button
+                v-show="!(size.phone && page)"
+                class="t-search"
+                title="Touche / ou Ctrl + K"
+                @click="toggle(search)">
+                Rechercher
+            </button>
         </div>
-
-        <main
-            v-show="!largeOpen"
-            class="tetris-page__main"
-            :class="{ 'tetris-page__main--front': popFocus || orbitActive }">
-            <tetris-orbit
-                :scale="orbitScale"
-                :shrunk="sheetOpen"
-                @focus="popFocus = $event"
-                @active="orbitActive = $event"
-                @big="openLarge"
-                @detach="detachFromPop" />
-        </main>
-
-        <div
-            v-show="!largeOpen"
-            class="tetris-page__widgets"
-            :class="{ 'tetris-page__widgets--behind': popFocus || orbitActive }">
-            <tetris-widget
-                v-for="widget in widgets"
-                :key="widget.id"
-                :rubrique="widget.rubrique"
-                :sub="widget.sub"
-                :x="widget.x"
-                :y="widget.y"
-                :width="widget.width"
-                :height="widget.height"
-                :size-text="widget.sizeText"
-                :dragging="(drag !== null && drag.id === widget.id) || (resizing !== null && resizing.id === widget.id)"
-                @measure="onMeasure(widget.id, $event)"
-                @drag-start="onDragStart(widget.id, $event)"
-                @resize-start="onResizeStart(widget.id, $event)"
-                @resize-by="resizeBy(widget.id, $event)"
-                @reset-size="resetSize(widget.id)"
-                @pick="pickWidgetSub(widget.id, $event)"
-                @next="moveToNext(widget.id)"
-                @dock="dockWidget(widget.id)"
-                @hide="hideRubrique(widget.id)" />
-            <span v-for="x in guidesX" :key="`gx${x}`" class="tetris-page__guide-x" :style="{ left: `${x}px` }" />
-            <span v-for="y in guidesY" :key="`gy${y}`" class="tetris-page__guide-y" :style="{ top: `${y}px` }" />
-        </div>
-
-        <div v-if="largeOpen && openRubrique && openSub" class="tetris-page__large">
-            <tetris-sheet
-                :rubrique="openRubrique"
-                :sub="openSub"
-                large
-                @pick="pickSub"
-                @detach="detachRubrique(openRubrique.id)"
-                @toggle-large="toggleLarge"
-                @close="closeSheet" />
-        </div>
-
-        <div ref="bottom" class="tetris-page__bottom">
-            <tetris-sheet
-                v-if="sheetOpen && !largeOpen && openRubrique && openSub"
-                :rubrique="openRubrique"
-                :sub="openSub"
-                :max-height="sheetContentHeight"
-                @pick="pickSub"
-                @detach="detachRubrique(openRubrique.id)"
-                @toggle-large="toggleLarge"
-                @close="closeSheet" />
-            <tetris-dock
-                :current="sheet"
-                :hidden="layout.hidden"
-                :detached="detachedIds"
-                :editing="editing"
-                @open="openSheet"
-                @hide="hideRubrique"
-                @detach="detachRubrique"
-                @restore="restoreRubrique"
-                @reset="resetLayout"
-                @toggle-edit="editing = !editing" />
-        </div>
-
-        <tetris-palette />
-        <tetris-night :enabled="!sheetOpen && !popFocus && drag === null && resizing === null" />
+        <tetris-night :enabled="page === null && !dragging && online" />
+        <emergency-stop-dialog v-model="showStopDialog" />
     </div>
 </template>
 
 <script lang="ts">
 import { Component, Mixins, Ref, Watch } from 'vue-property-decorator'
-import BaseMixin from '@/components/mixins/base'
-import TetrisBackground from '@/components/tetris/TetrisBackground.vue'
-import TetrisHeader from '@/components/tetris/TetrisHeader.vue'
-import TetrisOrbit from '@/components/tetris/TetrisOrbit.vue'
-import TetrisSheet from '@/components/tetris/TetrisSheet.vue'
-import TetrisDock from '@/components/tetris/TetrisDock.vue'
-import TetrisWidget from '@/components/tetris/TetrisWidget.vue'
-import TetrisPalette from '@/components/tetris/TetrisPalette.vue'
+import TetrisMixin from '@/components/mixins/tetris'
+import EmergencyStopDialog from '@/components/dialogs/EmergencyStopDialog.vue'
+import TetrisName from '@/components/tetris/TetrisName.vue'
 import TetrisNight from '@/components/tetris/TetrisNight.vue'
-import { RUBRIQUES, TetrisRubrique, TetrisSub } from '@/components/tetris/rubriques'
+import TetrisReadout from '@/components/tetris/TetrisReadout.vue'
+import TetrisToast from '@/components/tetris/TetrisToast.vue'
+import TetrisView from '@/components/tetris/TetrisView.vue'
+import TetrisWindow from '@/components/tetris/TetrisWindow.vue'
+import { VACUUM_PIN } from '@/components/tetris/bed'
+import { DustMode, DustScene, DustStage } from '@/components/tetris/dust'
+import { formatClock, formatDuration, formatNumber } from '@/components/tetris/helpers'
+import { loadLayout, tetrisBus, tetrisLayout, updateLayout, WindowId, WINDOWS } from '@/components/tetris/layout'
+import { findPage, OpenPage, RUBRIQUES, SEARCH, TetrisPart, TetrisSub } from '@/components/tetris/rubriques'
 import {
-    defaultLayout,
-    loadLayout,
-    TetrisLayout,
-    tetrisLayout,
-    TetrisWidgetLayout,
-    updateLayout,
-    WIDGET_DEFAULT_WIDTH,
-    WIDGET_MAX_HEIGHT,
-    WIDGET_MAX_WIDTH,
-    WIDGET_MIN_HEIGHT,
-    WIDGET_MIN_WIDTH,
-} from '@/components/tetris/layout'
-import { findFreeSpot, nextFreeSpot, placeAll, Rect, snapRect } from '@/components/tetris/placement'
+    clamp,
+    defaultWindow,
+    Frame,
+    geometry,
+    pageDrop,
+    pageStretch,
+    ReadoutId,
+    StageGeometry,
+    StageLayout,
+    stageSize,
+    WINDOW_HEIGHT,
+    WINDOW_WIDTH,
+    windowFits,
+} from '@/components/tetris/stage'
+import { BED_COLD, MachineStatus, readStatus, StatusInput } from '@/components/tetris/status'
+import { getUploadLoadingName, isGcodeFile } from '@/store/files/helpers'
+import type { ServerStateEvent } from '@/store/server/types'
 import '@fontsource-variable/doto/full'
 import '@fontsource/big-shoulders-display/700'
 import '@fontsource/big-shoulders-display/800'
@@ -119,604 +169,693 @@ import '@fontsource-variable/jetbrains-mono'
 import '@/components/tetris/tetris.css'
 import '@/components/tetris/tetris-skin.css'
 
-/** Heights used to fit the stage and the open panel in the window (px) */
-const HEADER_SPACE = 122
-const STAGE_HEIGHT = 640
-const DOCK_SPACE = 108
-const SHEET_MIN = 440
-const SHEET_HEAD = 74
-const EDGE = 12
-const DEFAULT_WIDGET_HEIGHT = 260
-const OBSTACLE_DELAY = 700
+const NOW_PAGE = 'impression/en-cours'
+const RETRY = 5000
+const CLOCK = 1000
+const NOTES = [523.25, 783.99]
 
-interface WidgetView {
-    id: string
-    rubrique: TetrisRubrique
-    sub: TetrisSub
-    x: number
-    y: number
-    width: number
-    height: number
-    sizeText: string
+interface Readings {
+    status: Omit<StatusInput, 'connected' | 'lostFor' | 'events' | 'now'>
+    fan: number
+    speed: number
+    velocity: number
+    flow: number
+    vacuum: boolean | null
 }
 
-interface ResizeState {
-    id: string
-    /** where the section sits: it grows towards the bottom right, never out of the window */
-    x: number
-    y: number
-    startX: number
-    startY: number
-    w0: number
-    h0: number
-    w: number
-    h: number
+interface ReadoutItem {
+    id: ReadoutId
+    page: string
+    props: Record<string, unknown>
+    set: (value: number) => void
 }
 
-interface DragState {
-    id: string
-    offsetX: number
-    offsetY: number
+interface WindowItem {
+    id: WindowId
     x: number
     y: number
 }
 
-/** Tetris home page: orbit, dock, panels and the sections detached in the background */
+/** Tetris home page: the sphere of dust, four figures, five sections and their pages (planches 16 and 17) */
 @Component({
     components: {
-        TetrisBackground,
-        TetrisHeader,
-        TetrisOrbit,
-        TetrisSheet,
-        TetrisDock,
-        TetrisWidget,
-        TetrisPalette,
+        EmergencyStopDialog,
+        TetrisName,
         TetrisNight,
+        TetrisReadout,
+        TetrisToast,
+        TetrisView,
+        TetrisWindow,
     },
 })
-export default class TetrisPage extends Mixins(BaseMixin) {
+export default class TetrisPage extends Mixins(TetrisMixin) {
     @Ref('root') readonly root!: HTMLElement
-    @Ref('header') readonly headerEl!: HTMLElement
-    @Ref('bottom') readonly bottomEl!: HTMLElement
+    @Ref('stage') readonly stageEl!: HTMLElement
+    @Ref('canvas') readonly canvas!: HTMLCanvasElement
+    @Ref('panel') readonly panel!: HTMLElement
 
-    sheet: string | null = null
-    largeOverride: Record<string, boolean> = {}
-    editing = false
-    viewportWidth = window.innerWidth
-    viewportHeight = window.innerHeight
-    heights: Record<string, number> = {}
-    obstacles: Rect[] = []
-    placed: Record<string, Rect> = {}
-    drag: DragState | null = null
-    resizing: ResizeState | null = null
-    guidesX: number[] = []
-    guidesY: number[] = []
-    /** a sub-menu of the home page is open: the page comes in front of the detached sections */
-    popFocus = false
-    /** petals or a sub-menu of the home page are out: the detached sections step back (règle d'espace) */
-    orbitActive = false
-    solveTimer: ReturnType<typeof setTimeout> | null = null
+    rubriques = RUBRIQUES
+    search = SEARCH
+    /** page asked for, and page still in the panel while it dissolves */
+    page: string | null = null
+    shown: string | null = null
+    part_ = ''
+    size = stageSize(window.innerWidth, window.innerHeight)
+    contentHeight = 300
+    now = Date.now()
+    lostAt = 0
+    frozen: Readings | null = null
+    dragging = false
+    moving: { id: WindowId; x: number; y: number; dx: number; dy: number } | null = null
+    showStopDialog = false
+    pressedOutside = false
 
-    get layout(): TetrisLayout {
-        return tetrisLayout.layout
+    // not reactive: created in mounted
+    dust!: DustStage
+    observer!: ResizeObserver
+    clock!: ReturnType<typeof setInterval>
+    retry!: ReturnType<typeof setInterval>
+    audio: AudioContext | null = null
+
+    // ── what the machine publishes ──
+
+    /** false while the connection is lost or being set up again: the last figures stay, greyed out */
+    get online(): boolean {
+        return this.socketIsConnected && this.guiIsReady
     }
 
-    get detachedIds(): string[] {
-        return this.layout.detached.map((widget) => widget.id)
+    get readings(): Readings {
+        const printer = this.$store.state.printer
+        const stats = printer.print_stats ?? {}
+        const heater = (name: string) => ({
+            temperature: Number(printer[name]?.temperature ?? 0),
+            target: Number(printer[name]?.target ?? 0),
+        })
+        const getters = this.$store.getters
+        const remaining: number = getters['printer/estimatedTimeAvg'] ?? 0
+        const area = Math.PI * Math.pow((printer.configfile?.settings?.extruder?.filament_diameter ?? 1.75) / 2, 2)
+        const vacuum = this.printerObject(`output_pin ${VACUUM_PIN}`).value
+
+        return {
+            status: {
+                klipper: this.klipperState,
+                klipperMessage: printer.webhooks?.state_message ?? this.$store.state.server.klippy_message ?? '',
+                state: this.printer_state,
+                message: stats.message ?? '',
+                name: this.fileName(stats.filename ?? ''),
+                progress: clamp(getters['printer/printPercent'] ?? 0, 0, 1),
+                layer: getters['printer/printCurrentLayer'] ?? 0,
+                layers: getters['printer/printMaxLayers'] ?? 0,
+                printDuration: stats.print_duration ?? 0,
+                totalDuration: stats.total_duration ?? 0,
+                remaining,
+                eta: remaining > 0 ? formatClock(new Date(this.now + remaining * 1000)) : '',
+                nozzle: heater('extruder'),
+                bed: heater('heater_bed'),
+            },
+            fan: Math.round((printer.fan?.speed ?? 0) * 100),
+            speed: Math.round((printer.gcode_move?.speed_factor ?? 1) * 100),
+            velocity: printer.motion_report?.live_velocity ?? 0,
+            flow: Math.max(0, printer.motion_report?.live_extruder_velocity ?? 0) * area,
+            vacuum: vacuum === undefined ? null : Number(vacuum) > 0,
+        }
     }
 
-    get openRubrique(): TetrisRubrique | null {
-        return RUBRIQUES.find((rubrique) => rubrique.id === this.sheet) ?? null
+    get view(): Readings {
+        return this.online ? this.readings : (this.frozen ?? this.readings)
     }
 
-    get openSub(): TetrisSub | null {
-        const rubrique = this.openRubrique
-        if (!rubrique) return null
-
-        return rubrique.subs.find((sub) => sub.id === this.layout.subs[rubrique.id]) ?? rubrique.subs[0]
+    get lostFor(): number {
+        return Math.max(0, (this.now - this.lostAt) / 1000)
     }
 
-    get sheetOpen(): boolean {
-        return this.openRubrique !== null
+    get status(): MachineStatus {
+        const events: ServerStateEvent[] = this.$store.state.server.events ?? []
+        return readStatus({
+            ...this.view.status,
+            connected: this.online,
+            lostFor: this.lostFor,
+            events,
+            now: this.now,
+        })
     }
 
-    get largeOpen(): boolean {
-        const rubrique = this.openRubrique
-        const sub = this.openSub
-        if (!rubrique || !sub) return false
-
-        return this.largeOverride[`${rubrique.id}/${sub.id}`] ?? sub.large ?? false
+    get mode(): DustMode {
+        return this.dragging ? 'idle' : this.status.mode
     }
 
-    get closedScale(): number {
-        return Math.max(0.55, Math.min(1, (this.viewportHeight - HEADER_SPACE - DOCK_SPACE) / (STAGE_HEIGHT + 60)))
+    get word(): string {
+        return this.dragging ? 'Dépose-le ici' : this.status.word
     }
 
-    get openScale(): number {
-        return Math.max(
-            0.36,
-            Math.min(0.7, (this.viewportHeight - HEADER_SPACE - DOCK_SPACE - SHEET_MIN) / STAGE_HEIGHT)
+    get rest(): string {
+        return this.dragging ? 'ton G-code, où tu veux dans la page' : this.status.rest
+    }
+
+    get note(): string {
+        return this.dragging ? 'il rejoindra tes fichiers' : this.status.note
+    }
+
+    get percentText(): string {
+        return String(Math.floor(this.view.status.progress * 100))
+    }
+
+    get activeMaterial(): string {
+        const tool = this.tools.find((item) => item.active)
+        return tool ? (tool.material ? `${tool.material}, ${tool.tool}` : `outil ${tool.tool}`) : ''
+    }
+
+    get readouts(): ReadoutItem[] {
+        const { nozzle, bed } = this.view.status
+        const settings = this.$store.state.printer.configfile?.settings ?? {}
+        // during the wait of START_PRINT nothing would be done before its end
+        const disabled = !this.online || !this.klipperReadyForGui || this.status.deaf > 0
+        const ago = `il y a ${this.lostFor < 90 ? `${Math.round(this.lostFor)} s` : formatDuration(this.lostFor)}`
+        const trend = (heater: { temperature: number; target: number }, steady: string): string => {
+            if (!this.online) return ago
+            if (heater.target <= 0) return heater.temperature > BED_COLD ? 'refroidit' : 'à l’arrêt'
+            if (heater.target > heater.temperature + 3) return `monte à ${Math.round(heater.target)}°`
+            if (heater.target < heater.temperature - 3) return `descend à ${Math.round(heater.target)}°`
+            return steady
+        }
+        const vacuum = this.view.vacuum === null ? 'à température' : this.view.vacuum ? 'Vide en marche' : 'Vide arrêté'
+        const running = this.mode === 'print'
+        const speed = running
+            ? `${Math.round(this.view.velocity)} mm/s, ${formatNumber(this.view.flow, 1)} mm³/s`
+            : this.mode === 'prep'
+              ? 'pour la première couche'
+              : 'pour la prochaine pièce'
+
+        return [
+            {
+                id: 'noz',
+                page: 'matiere/buse',
+                props: {
+                    label: 'Buse',
+                    page: 'Matière',
+                    unit: '°',
+                    value: Math.round(nozzle.temperature),
+                    setting: Math.round(nozzle.target),
+                    max: settings.extruder?.max_temp ?? 280,
+                    step: 5,
+                    sub: trend(nozzle, this.activeMaterial || 'à température'),
+                    disabled,
+                },
+                set: (value) => this.heat('extruder', 'Buse', value, nozzle.target),
+            },
+            {
+                id: 'bed',
+                page: 'plateau/chaleur',
+                props: {
+                    label: 'Plateau',
+                    page: 'Plateau',
+                    unit: '°',
+                    value: Math.round(bed.temperature),
+                    setting: Math.round(bed.target),
+                    max: settings.heater_bed?.max_temp ?? 110,
+                    step: 5,
+                    sub: trend(bed, vacuum),
+                    disabled,
+                },
+                set: (value) => this.heat('heater_bed', 'Plateau', value, bed.target),
+            },
+            {
+                id: 'fan',
+                page: NOW_PAGE,
+                props: {
+                    label: 'Ventilateur',
+                    page: 'Impression',
+                    unit: '%',
+                    value: this.view.fan,
+                    setting: this.view.fan,
+                    max: 100,
+                    step: 5,
+                    sub: !this.online ? ago : this.view.fan > 0 ? 'souffle sur la pièce' : 'à l’arrêt',
+                    disabled,
+                },
+                set: (value) => this.sendGcode(`M106 S${Math.round((value / 100) * 255)}`),
+            },
+            {
+                id: 'spd',
+                page: NOW_PAGE,
+                props: {
+                    label: 'Vitesse',
+                    page: 'Impression',
+                    unit: '%',
+                    value: this.view.speed,
+                    setting: this.view.speed,
+                    min: 50,
+                    max: 150,
+                    step: 5,
+                    sub: this.online ? speed : ago,
+                    disabled,
+                },
+                set: (value) => this.sendGcode(`M220 S${value}`),
+            },
+        ]
+    }
+
+    heat(heater: string, label: string, value: number, before: number): void {
+        const command = (target: number) => `SET_HEATER_TEMPERATURE HEATER=${heater} TARGET=${Math.round(target)}`
+        this.sendGcode(command(value))
+        this.say(value > 0 ? `${label} : ${value} °C.` : `${label} : à l’arrêt.`, command(before))
+    }
+
+    fileName(path: string): string {
+        return (path.split('/').pop() ?? '').replace(/\.(gcode|gco|g|ufp|nc)$/i, '')
+    }
+
+    // ── pages ──
+
+    get editing(): boolean {
+        return tetrisBus.editing
+    }
+
+    get openPageInfo(): OpenPage | null {
+        return findPage(this.page)
+    }
+
+    get shownPage(): OpenPage | null {
+        return findPage(this.shown)
+    }
+
+    get shownPart(): TetrisPart {
+        const parts = this.shownPage?.sub.parts ?? []
+        return parts.find((part) => part.id === this.part_) ?? parts[0]
+    }
+
+    get rubriqueId(): string | null {
+        return this.openPageInfo?.rubrique?.id ?? null
+    }
+
+    get subs(): TetrisSub[] {
+        return (this.openPageInfo?.rubrique?.subs ?? []).filter((sub) => !sub.hidden)
+    }
+
+    get activeSub(): number {
+        const sub = this.openPageInfo?.sub
+        // a page reached from another one keeps its thread: « Lancer » hangs from « À imprimer »
+        return sub?.hidden ? 0 : this.subs.findIndex((item) => item.id === sub?.id)
+    }
+
+    get layout(): StageLayout {
+        if (!this.openPageInfo) return 'home'
+        if (this.editing) return 'editor'
+        return this.openPageInfo.sub.large ? 'large' : 'small'
+    }
+
+    get geo(): StageGeometry {
+        return geometry(this.layout, this.size, this.subs.length, Object.keys(tetrisLayout.layout.windows).length > 0)
+    }
+
+    /** the panel stays where its page was shown until the page has dissolved */
+    get panelGeo(): StageGeometry {
+        const layout = this.editing ? 'editor' : this.shownPage?.sub.large ? 'large' : 'small'
+        return geometry(layout, this.size, 0)
+    }
+
+    /** the outline and the page itself follow the sub-menu they hang from */
+    get placed(): { drop: number; height: number } {
+        const { rubrique, sub } = this.shownPage ?? {}
+        const height = this.contentHeight
+        if (!rubrique || !sub || sub.hidden || this.editing || this.size.phone) return { drop: 0, height }
+
+        const subs = rubrique.subs.filter((item) => !item.hidden)
+        const g = geometry(sub.large ? 'large' : 'small', this.size, subs.length)
+        const index = subs.indexOf(sub)
+        return sub.parts.length > 1
+            ? { drop: 0, height: pageStretch(g, index, height) }
+            : { drop: pageDrop(g, index, height), height }
+    }
+
+    get stageStyle(): Record<string, string> {
+        const { width, height, scale } = this.size
+        return { width: `${width}px`, height: `${height}px`, transform: scale === 1 ? 'none' : `scale(${scale})` }
+    }
+
+    get panelStyle(): Record<string, string> {
+        const { x, y, width, maxHeight } = this.panelGeo.content
+        return {
+            left: `${x}px`,
+            top: `${y + this.placed.drop}px`,
+            width: `${width}px`,
+            [this.editing ? 'height' : 'maxHeight']: `${maxHeight}px`,
+        }
+    }
+
+    /** Opens a page, or goes home with null. An unsaved file is asked about first */
+    go(key: string | null, part = '', force = false): void {
+        if (key !== null && !this.online && key !== NOW_PAGE) {
+            this.say('Pas de connexion : il n’y a que la page En cours pour l’instant.')
+            return
+        }
+        if (tetrisBus.unsaved && !force && key !== this.page) {
+            this.$root.$emit('tetris-leaving', () => this.go(key, part, true))
+            return
+        }
+        const inside = this.panel.contains(document.activeElement)
+        this.part_ = part
+        this.page = key
+        // the keyboard goes back to the menu that opened the page
+        if (key === null && inside) {
+            this.stageEl.querySelector<HTMLElement>('.t-nav [aria-pressed="true"]')?.focus({ preventScroll: true })
+        }
+    }
+
+    toggle(key: string): void {
+        const same = key === this.page || (this.rubriqueId !== null && key.startsWith(`${this.rubriqueId}/`))
+        this.go(same ? null : key)
+    }
+
+    onOpenRequest(key: string, part = ''): void {
+        if (key === this.page) this.part_ = part
+        else this.go(key, part)
+    }
+
+    /** the old page has dissolved: the new one takes its place */
+    swap(): void {
+        this.shown = this.page
+    }
+
+    focusPage(): void {
+        const target = this.panel.querySelector<HTMLElement>('[data-focus]') ?? this.panel
+        target.focus({ preventScroll: true })
+    }
+
+    scene(): DustScene {
+        const { fan, status } = this.view
+        const mode = this.mode
+        return {
+            mode,
+            percent: mode === 'done' ? 1 : ['print', 'pause', 'err', 'off'].includes(mode) ? status.progress : 0,
+            fan: fan / 100,
+            heat: this.status.heat,
+            layout: this.layout,
+            open: this.page,
+            shown: this.shown,
+            size: this.size,
+            geometry: this.geo,
+            contentHeight: this.placed.height,
+            drop: this.shown === this.page ? this.placed.drop : null,
+            activeSub: this.activeSub,
+            windows: this.size.phone
+                ? []
+                : this.windows.map((w): Frame => [w.x - 28, w.y - 14, WINDOW_WIDTH + 48, WINDOW_HEIGHT + 28]),
+            drag: this.dragging,
+        }
+    }
+
+    // ── windows kept on the home page ──
+
+    get windowId(): WindowId | null {
+        const id = this.shownPage?.sub.id as WindowId
+        return WINDOWS.includes(id) ? id : null
+    }
+
+    get windows(): WindowItem[] {
+        const kept = tetrisLayout.layout.windows
+        return WINDOWS.filter((id) => kept[id]).map((id) => {
+            if (this.moving?.id === id) return { id, x: this.moving.x, y: this.moving.y }
+            const at = kept[id] as { x: number; y: number }
+            const x = clamp(at.x * this.size.width, 12, this.size.width - WINDOW_WIDTH - 12)
+            const y = clamp(at.y * this.size.height, 84, this.geo.navY - WINDOW_HEIGHT)
+            // chosen on a larger screen, it could cover a figure here: back to its first place
+            return windowFits(x, y, this.size, [])
+                ? { id, x, y }
+                : { id, ...defaultWindow(WINDOWS.indexOf(id), this.size) }
+        })
+    }
+
+    isKept(id: WindowId): boolean {
+        return tetrisLayout.layout.windows[id] !== undefined
+    }
+
+    fits(id: WindowId, x: number, y: number): boolean {
+        return windowFits(
+            x,
+            y,
+            this.size,
+            this.windows.filter((item) => item.id !== id)
         )
     }
 
-    get orbitScale(): number {
-        return this.sheetOpen ? this.openScale : this.closedScale
-    }
-
-    get sheetContentHeight(): string {
-        const free = this.viewportHeight - HEADER_SPACE - STAGE_HEIGHT * this.openScale - DOCK_SPACE - SHEET_HEAD
-
-        return `${Math.max(240, Math.round(free))}px`
-    }
-
-    get bounds(): Rect {
-        return { x: EDGE, y: EDGE, w: this.viewportWidth - 2 * EDGE, h: this.viewportHeight - 2 * EDGE }
-    }
-
-    get widgets(): WidgetView[] {
-        const out: WidgetView[] = []
-
-        this.layout.detached.forEach((widget) => {
-            const rubrique = RUBRIQUES.find((item) => item.id === widget.id)
-            if (!rubrique || this.layout.hidden.includes(widget.id)) return
-
-            const sub = rubrique.subs.find((item) => item.id === widget.sub) ?? rubrique.subs[0]
-            const placed = this.placed[widget.id]
-            const dragging = this.drag?.id === widget.id ? this.drag : null
-            const resizing = this.resizing?.id === widget.id ? this.resizing : null
-
-            out.push({
-                id: widget.id,
-                rubrique,
-                sub,
-                x: dragging ? dragging.x : (placed?.x ?? widget.x * this.viewportWidth),
-                y: dragging ? dragging.y : (placed?.y ?? widget.y * this.viewportHeight),
-                width: resizing ? resizing.w : this.widgetWidth(widget.w),
-                height: resizing ? resizing.h : widget.h,
-                sizeText: resizing ? `${resizing.w} × ${resizing.h}` : '',
-            })
-        })
-
-        return out
-    }
-
-    @Watch('layout', { deep: true })
-    onLayoutChanged(): void {
-        this.scheduleSolve()
-    }
-
-    @Watch('sheetOpen')
-    onSheetOpenChanged(open: boolean): void {
-        // the obstacles (sphere, cards, dock) are measured with the panel closed
-        if (!open) this.scheduleMeasure()
-    }
-
-    /** Measures once the sphere has finished growing back, then once more to catch late layout changes */
-    scheduleMeasure(): void {
-        setTimeout(() => this.measureObstacles(), OBSTACLE_DELAY)
-        setTimeout(() => this.measureObstacles(), OBSTACLE_DELAY * 2.5)
-    }
-
-    async mounted(): Promise<void> {
-        window.addEventListener('resize', this.onResize)
-        window.addEventListener('keydown', this.onKeydown)
-        this.$root.$on('tetris-open', this.onOpenRequest)
-        await loadLayout(RUBRIQUES.map((rubrique) => rubrique.id))
-        this.scheduleMeasure()
-    }
-
-    beforeDestroy(): void {
-        window.removeEventListener('resize', this.onResize)
-        window.removeEventListener('keydown', this.onKeydown)
-        this.$root.$off('tetris-open', this.onOpenRequest)
-        this.stopDrag()
-        this.onResizeEnd()
-        if (this.solveTimer) clearTimeout(this.solveTimer)
-    }
-
-    /** Another view asks to open a section, e.g. Fichiers › Visionneuse from the file details */
-    onOpenRequest(payload: { rubrique: string; sub: string }): void {
-        const rubrique = RUBRIQUES.find((item) => item.id === payload.rubrique)
-        if (!rubrique) return
-
+    toggleWindow(id: WindowId): void {
+        const kept = this.isKept(id)
+        const spots = [WINDOWS.indexOf(id), 0, 1, 2].map((index) => defaultWindow(index, this.size))
+        const spot = spots.find((at) => this.fits(id, at.x, at.y)) ?? spots[0]
         updateLayout((layout) => {
-            layout.subs = { ...layout.subs, [payload.rubrique]: payload.sub }
-            layout.hidden = layout.hidden.filter((item) => item !== payload.rubrique)
+            if (kept) delete layout.windows[id]
+            else layout.windows[id] = { x: spot.x / this.size.width, y: spot.y / this.size.height }
         })
-        this.sheet = payload.rubrique
+        this.say(kept ? 'Retirée de l’accueil.' : 'Elle t’attend sur l’accueil.')
     }
 
-    /** chosen width, never wider than most of the window */
-    widgetWidth(width: number): number {
-        return Math.min(width, Math.round(this.viewportWidth * 0.9))
+    saveWindow(id: WindowId, x: number, y: number): boolean {
+        if (!this.fits(id, x, y)) return false
+        updateLayout((layout) => (layout.windows[id] = { x: x / this.size.width, y: y / this.size.height }))
+        return true
     }
 
-    onResize(): void {
-        this.viewportWidth = window.innerWidth
-        this.viewportHeight = window.innerHeight
-        if (!this.sheetOpen) this.scheduleMeasure()
-        else this.scheduleSolve()
+    grab(item: WindowItem, event: PointerEvent): void {
+        const { scale } = this.size
+        this.moving = { ...item, dx: item.x - event.clientX / scale, dy: item.y - event.clientY / scale }
+        window.addEventListener('pointermove', this.onMove)
+        window.addEventListener('pointerup', this.onRelease)
+    }
+
+    onMove(event: PointerEvent): void {
+        if (!this.moving) return
+        const { scale, width } = this.size
+        this.moving.x = clamp(event.clientX / scale + this.moving.dx, 12, width - WINDOW_WIDTH - 12)
+        this.moving.y = clamp(event.clientY / scale + this.moving.dy, 84, this.geo.navY - WINDOW_HEIGHT)
+    }
+
+    onRelease(): void {
+        const moved = this.moving
+        window.removeEventListener('pointermove', this.onMove)
+        window.removeEventListener('pointerup', this.onRelease)
+        this.moving = null
+        if (moved && !this.saveWindow(moved.id, moved.x, moved.y)) this.say('Pas la place ici, elle reprend sa place.')
+    }
+
+    nudge(item: WindowItem, move: [number, number]): void {
+        if (!this.saveWindow(item.id, item.x + move[0], item.y + move[1])) this.say('Pas la place de ce côté.')
+    }
+
+    // ── gestures ──
+
+    /** Outside the open page, its outline and everything that can be touched */
+    outside(event: MouseEvent): boolean {
+        if (!this.page) return false
+        const target = event.target as HTMLElement
+        if (!this.stageEl.contains(target)) return false
+        if (target.closest('button, a, input, label, select, textarea, .t-mv, .t-panel, .t-top')) return false
+
+        const x = event.clientX / this.size.scale
+        const y = event.clientY / this.size.scale
+        const [left, top, width, height] = this.geo.frame(this.placed.height)
+        const down = y - this.placed.drop
+        return x < left || x > left + width || down < top || down > top + height
+    }
+
+    onDown(event: PointerEvent): void {
+        this.pressedOutside = this.outside(event)
+        // browsers only allow a sound after a gesture
+        if (!this.audio && window.AudioContext) this.audio = new AudioContext()
+    }
+
+    /** a slider released next to the page must not close it: the press must start outside too */
+    onClick(event: MouseEvent): void {
+        if (this.pressedOutside && this.outside(event)) this.go(null)
+        this.pressedOutside = false
     }
 
     onKeydown(event: KeyboardEvent): void {
-        if (event.key !== 'Escape' || this.sheet === null) return
-        // Escape first closes the Mainsail dialogs (editor, start print…)
-        if (document.querySelector('.v-dialog--active, .tetris [role="dialog"]')) return
-
-        this.closeSheet()
-    }
-
-    /** Header, sphere, cards and dock: the detached sections never cover them */
-    measureObstacles(): void {
-        if (!this.root || this.sheetOpen) return
-
-        const elements = [
-            this.headerEl,
-            this.bottomEl?.querySelector<HTMLElement>('.tetris-dock') ?? null,
-            ...Array.from(this.root.querySelectorAll<HTMLElement>('.tetris-page__main [data-obs]')),
-        ]
-        this.obstacles = elements
-            .filter((element): element is HTMLElement => element !== null && element.offsetParent !== null)
-            .map((element) => {
-                const rect = element.getBoundingClientRect()
-                return { x: rect.left, y: rect.top, w: rect.width, h: rect.height }
-            })
-        this.solve()
-    }
-
-    scheduleSolve(): void {
-        if (this.solveTimer) clearTimeout(this.solveTimer)
-        this.solveTimer = setTimeout(() => this.solve(), 60)
-    }
-
-    rectOf(widget: TetrisWidgetLayout): Rect {
-        return {
-            x: widget.x * this.viewportWidth,
-            y: widget.y * this.viewportHeight,
-            w: this.widgetWidth(widget.w),
-            h: widget.h || (this.heights[widget.id] ?? DEFAULT_WIDGET_HEIGHT),
-        }
-    }
-
-    /** Places every detached section: wanted position if free, else the nearest free spot */
-    solve(): void {
-        const visible = this.layout.detached.filter((widget) => !this.layout.hidden.includes(widget.id))
-        const rects = placeAll(
-            visible.map((widget) => this.rectOf(widget)),
-            this.obstacles,
-            this.bounds
+        if (
+            event.defaultPrevented ||
+            document.querySelector('.v-dialog--active, .tetris [role="dialog"], [role="alertdialog"]')
         )
-        const placed: Record<string, Rect> = {}
-        visible.forEach((widget, index) => (placed[widget.id] = rects[index]))
-        this.placed = placed
-    }
+            return
 
-    onMeasure(id: string, height: number): void {
-        // a hidden layer (large panel open) reports 0: keep the last real height
-        if (height <= 0 || this.heights[id] === height) return
-
-        this.heights = { ...this.heights, [id]: height }
-        this.scheduleSolve()
-    }
-
-    onDragStart(id: string, event: PointerEvent): void {
-        const widget = this.widgets.find((item) => item.id === id)
-        if (!widget) return
-
-        this.drag = {
-            id,
-            offsetX: event.clientX - widget.x,
-            offsetY: event.clientY - widget.y,
-            x: widget.x,
-            y: widget.y,
-        }
-        window.addEventListener('pointermove', this.onDragMove)
-        window.addEventListener('pointerup', this.onDragEnd)
-    }
-
-    /** Dragging: the section sticks to the window edges and to the other sections (magnet) */
-    onDragMove(event: PointerEvent): void {
-        if (!this.drag) return
-
-        const widget = this.layout.detached.find((item) => item.id === this.drag?.id)
-        const raw = { x: event.clientX - this.drag.offsetX, y: event.clientY - this.drag.offsetY }
-        if (!widget) return
-
-        const snapped = snapRect({ ...this.rectOf(widget), ...raw }, this.otherRects(this.drag.id), this.bounds)
-        this.drag = { ...this.drag, x: snapped.x, y: snapped.y }
-        this.guidesX = snapped.guidesX
-        this.guidesY = snapped.guidesY
-    }
-
-    onDragEnd(): void {
-        const drag = this.drag
-        this.stopDrag()
-        if (!drag) return
-
-        const widget = this.layout.detached.find((item) => item.id === drag.id)
-        if (!widget) return
-
-        const wanted = { ...this.rectOf(widget), x: drag.x, y: drag.y }
-        const spot = findFreeSpot(wanted, [...this.obstacles, ...this.otherRects(drag.id)], this.bounds) ?? wanted
-        this.saveWidget(drag.id, { x: spot.x / this.viewportWidth, y: spot.y / this.viewportHeight })
-    }
-
-    stopDrag(): void {
-        window.removeEventListener('pointermove', this.onDragMove)
-        window.removeEventListener('pointerup', this.onDragEnd)
-        this.drag = null
-        this.guidesX = []
-        this.guidesY = []
-    }
-
-    /** Free size: drag the corner, the size is shown while resizing */
-    onResizeStart(id: string, event: PointerEvent): void {
-        const widget = this.layout.detached.find((item) => item.id === id)
-        if (!widget) return
-
-        // from where the section is shown (it may have been moved aside to stay free)
-        const rect = {
-            ...this.rectOf(widget),
-            ...(this.placed[id] ? { x: this.placed[id].x, y: this.placed[id].y } : {}),
-        }
-        this.resizing = {
-            id,
-            x: rect.x,
-            y: rect.y,
-            startX: event.clientX,
-            startY: event.clientY,
-            w0: rect.w,
-            h0: rect.h,
-            w: Math.round(rect.w),
-            h: Math.round(rect.h),
-        }
-        window.addEventListener('pointermove', this.onResizeMove)
-        window.addEventListener('pointerup', this.onResizeEnd)
-    }
-
-    onResizeMove(event: PointerEvent): void {
-        const r = this.resizing
-        if (!r) return
-
-        const maxW = Math.max(WIDGET_MIN_WIDTH, Math.min(WIDGET_MAX_WIDTH, this.viewportWidth - EDGE - r.x))
-        const maxH = Math.max(WIDGET_MIN_HEIGHT, Math.min(WIDGET_MAX_HEIGHT, this.viewportHeight - EDGE - r.y))
-        this.resizing = {
-            ...r,
-            w: Math.round(Math.min(maxW, Math.max(WIDGET_MIN_WIDTH, r.w0 + event.clientX - r.startX))),
-            h: Math.round(Math.min(maxH, Math.max(WIDGET_MIN_HEIGHT, r.h0 + event.clientY - r.startY))),
+        const target = event.target as HTMLElement
+        const typing = target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+        if (event.key === 'Escape' && this.page !== null) this.go(null)
+        else if (
+            (event.key === '/' && !typing) ||
+            (event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey))
+        ) {
+            event.preventDefault()
+            if (this.page !== SEARCH) this.go(SEARCH)
         }
     }
 
-    onResizeEnd(): void {
-        const r = this.resizing
-        window.removeEventListener('pointermove', this.onResizeMove)
-        window.removeEventListener('pointerup', this.onResizeEnd)
-        this.resizing = null
-        if (r) {
-            this.saveWidget(r.id, {
-                x: r.x / this.viewportWidth,
-                y: r.y / this.viewportHeight,
-                w: r.w,
-                h: r.h,
-            })
-        }
+    onDragOver(event: DragEvent): void {
+        if (!event.dataTransfer?.types.includes('Files')) return
+        event.preventDefault()
+        if (this.dragging || !this.online || tetrisBus.unsaved) return
+        this.page = null
+        this.dragging = true
     }
 
-    resizeBy(id: string, change: { dw: number; dh: number; h: number }): void {
-        const widget = this.layout.detached.find((item) => item.id === id)
-        if (!widget) return
-
-        const h = widget.h || change.h
-        this.saveWidget(id, {
-            w: Math.min(WIDGET_MAX_WIDTH, Math.max(WIDGET_MIN_WIDTH, widget.w + change.dw)),
-            h: Math.min(WIDGET_MAX_HEIGHT, Math.max(WIDGET_MIN_HEIGHT, h + change.dh)),
-        })
+    onDragLeave(event: DragEvent): void {
+        if (!this.root.contains(event.relatedTarget as Node | null)) this.dragging = false
     }
 
-    resetSize(id: string): void {
-        this.saveWidget(id, { w: WIDGET_DEFAULT_WIDTH, h: 0 })
-    }
+    async onDrop(event: DragEvent): Promise<void> {
+        if (!event.dataTransfer?.types.includes('Files')) return
+        event.preventDefault()
+        if (!this.dragging) return
 
-    otherRects(id: string): Rect[] {
-        return Object.entries(this.placed)
-            .filter(([other]) => other !== id)
-            .map(([, rect]) => rect)
-    }
-
-    saveWidget(id: string, change: Partial<TetrisWidgetLayout>): void {
-        updateLayout((layout) => {
-            const widget = layout.detached.find((item) => item.id === id)
-            if (widget) Object.assign(widget, change)
-        })
-    }
-
-    moveToNext(id: string): void {
-        const current = this.placed[id]
-        if (!current) return
-
-        const spot = nextFreeSpot(current, [...this.obstacles, ...this.otherRects(id)], this.bounds)
-        if (spot) this.saveWidget(id, { x: spot.x / this.viewportWidth, y: spot.y / this.viewportHeight })
-    }
-
-    pickWidgetSub(id: string, sub: string): void {
-        this.saveWidget(id, { sub })
-    }
-
-    dockWidget(id: string): void {
-        updateLayout((layout) => {
-            layout.detached = layout.detached.filter((item) => item.id !== id)
-        })
-    }
-
-    /**
-     * Detaches a section in the background, near where it was (the sub-menu it came from), else on the right.
-     * A section already detached shows the new sub-menu at its place.
-     */
-    detachRubrique(id: string, subId?: string, near?: { x: number; y: number }): void {
-        const rubrique = RUBRIQUES.find((item) => item.id === id)
-        if (!rubrique) return
-
-        const sub = subId ?? this.layout.subs[id] ?? rubrique.subs[0].id
-        if (this.detachedIds.includes(id)) {
-            this.saveWidget(id, { sub })
+        this.dragging = false
+        const files = [...event.dataTransfer.files].filter((file) => isGcodeFile(file.name))
+        if (!files.length) {
+            this.say('Ce n’est pas un G-code. Tranche la pièce dans OrcaSlicer d’abord.')
             return
         }
+        this.go('fichiers/a-imprimer')
+        await this.$store.dispatch('files/uploadFiles', {
+            files: files.map((file) => ({ file, path: '', root: 'gcodes' })),
+            loading: getUploadLoadingName('gcodes'),
+        })
+    }
 
-        const wanted: Rect = {
-            x: near?.x ?? this.viewportWidth * 0.72,
-            y: near?.y ?? HEADER_SPACE + 20,
-            w: this.widgetWidth(WIDGET_DEFAULT_WIDTH),
-            h: DEFAULT_WIDGET_HEIGHT,
+    // ── safety ──
+
+    get saveConfigPending(): boolean {
+        return (this.$store.state.printer.configfile?.save_config_pending ?? false) && !this.printerIsPrinting
+    }
+
+    saveConfig(): void {
+        if (this.confirmed('save', 'Klipper va redémarrer. Touche encore pour confirmer.'))
+            this.sendGcode('SAVE_CONFIG')
+    }
+
+    stop(): void {
+        if (!this.online) {
+            this.say('Sans connexion, cet arrêt ne marche pas. Coupe le courant de la machine.')
+            return
         }
-        const spot = findFreeSpot(wanted, [...this.obstacles, ...Object.values(this.placed)], this.bounds) ?? wanted
+        if (this.$store.state.gui.uiSettings.confirmOnEmergencyStop) this.showStopDialog = true
+        else {
+            this.$socket
+                .request('printer.emergency_stop', undefined, { loading: 'topbarEmergencyStop' })
+                .catch((e) => window.console.error('[Tetris] Failed to send the emergency stop', e))
+        }
+    }
 
-        updateLayout((layout) => {
-            layout.hidden = layout.hidden.filter((item) => item !== id)
-            layout.detached.push({
-                id,
-                sub,
-                x: spot.x / this.viewportWidth,
-                y: spot.y / this.viewportHeight,
-                w: WIDGET_DEFAULT_WIDTH,
-                h: 0,
+    // ── life of the page ──
+
+    @Watch('status', { immediate: true })
+    onStatus(status: MachineStatus): void {
+        tetrisBus.status = status
+        tetrisBus.title = status.title
+    }
+
+    @Watch('status.mode')
+    onMode(mode: DustMode, before: DustMode): void {
+        this.dust?.shake()
+        // a connection that comes back is not an event of the print
+        if (before === 'off' || mode === 'off') return
+        if (mode === 'done') this.dust?.celebrate()
+        if (mode === 'done' || mode === 'err') this.chime()
+        if (mode === 'print' && before === 'prep') this.say('Première couche.')
+    }
+
+    @Watch('status.cooling')
+    onCooling(cooling: boolean, before: boolean): void {
+        if (cooling || !before || this.status.mode !== 'done') return
+        this.dust?.celebrate()
+        this.say('Le plateau est froid : tu peux retirer la pièce.')
+    }
+
+    @Watch('online')
+    onOnline(online: boolean): void {
+        if (online) {
+            this.frozen = null
+            this.say(this.printerIsPrinting ? 'Reconnectée. L’impression a continué.' : 'Reconnectée.')
+            return
+        }
+        this.now = this.lostAt = Date.now()
+        this.dragging = false
+        // the store still holds the last figures at this point
+        this.frozen = this.readings
+        if (this.page && !tetrisBus.unsaved) this.page = NOW_PAGE
+    }
+
+    @Watch('page')
+    @Watch('layout')
+    @Watch('size')
+    @Watch('word')
+    @Watch('windows')
+    onStageChanged(): void {
+        this.$nextTick(() => {
+            this.dust?.refresh()
+            if (this.size.phone) {
+                const current = this.stageEl.querySelector('.t-sub[aria-current]')
+                current?.scrollIntoView({ inline: 'center', block: 'nearest' })
+            }
+        })
+    }
+
+    async mounted(): Promise<void> {
+        this.dust = new DustStage(this.canvas, this.stageEl, this.panel, this.scene, this.swap, this.focusPage)
+        this.observer = new ResizeObserver(() => {
+            if (this.panel.offsetHeight > 80) this.contentHeight = this.panel.offsetHeight
+        })
+        this.observer.observe(this.panel)
+        window.addEventListener('resize', this.onResize)
+        window.addEventListener('keydown', this.onKeydown)
+        this.$root.$on('tetris-open', this.onOpenRequest)
+        this.$root.$on('tetris-chime', this.chime)
+        this.clock = setInterval(() => (this.now = Date.now()), CLOCK)
+        this.retry = setInterval(this.reconnect, RETRY)
+        // the real fonts change the width of the names the filaments hang from
+        document.fonts?.ready.then(() => this.dust.refresh())
+        await loadLayout()
+    }
+
+    beforeDestroy(): void {
+        this.dust.destroy()
+        this.observer.disconnect()
+        clearInterval(this.clock)
+        clearInterval(this.retry)
+        window.removeEventListener('resize', this.onResize)
+        window.removeEventListener('keydown', this.onKeydown)
+        this.onRelease()
+        this.$root.$off('tetris-open', this.onOpenRequest)
+        this.$root.$off('tetris-chime', this.chime)
+        tetrisBus.title = ''
+        tetrisBus.status = null
+        this.audio?.close()
+    }
+
+    onResize(): void {
+        this.size = stageSize(window.innerWidth, window.innerHeight)
+    }
+
+    /** the socket gives up after a few tries: the page never does */
+    reconnect(): void {
+        const { isConnected, connectingFailed, initializationError } = this.$store.state.socket
+        if ((!isConnected && connectingFailed) || initializationError) this.$socket.reconnect()
+    }
+
+    chime(): void {
+        const audio = this.audio
+        if (!audio || !tetrisLayout.layout.sound) return
+        audio.resume().then(() =>
+            NOTES.forEach((frequency, i) => {
+                const oscillator = audio.createOscillator()
+                const volume = audio.createGain()
+                const at = audio.currentTime + i * 0.22
+                oscillator.frequency.value = frequency
+                volume.gain.setValueAtTime(0, at)
+                volume.gain.linearRampToValueAtTime(0.12, at + 0.03)
+                volume.gain.exponentialRampToValueAtTime(0.0001, at + 1.1)
+                oscillator.connect(volume).connect(audio.destination)
+                oscillator.start(at)
+                oscillator.stop(at + 1.2)
             })
-        })
-        if (this.sheet === id) this.sheet = null
-    }
-
-    /** ↗ in a sub-menu of the home page */
-    detachFromPop(payload: { rubrique: string; sub: string; rect: DOMRect }): void {
-        this.detachRubrique(payload.rubrique, payload.sub, { x: payload.rect.left, y: payload.rect.top })
-    }
-
-    /** ⤢ in a sub-menu of the home page: the same sub-menu as a large panel */
-    openLarge(payload: { rubrique: string; sub: string }): void {
-        const key = `${payload.rubrique}/${payload.sub}`
-        this.largeOverride = { ...this.largeOverride, [key]: true }
-        updateLayout((layout) => {
-            layout.subs = { ...layout.subs, [payload.rubrique]: payload.sub }
-        })
-        this.sheet = payload.rubrique
-    }
-
-    openSheet(id: string | null): void {
-        this.sheet = id === null || id === this.sheet ? null : id
-    }
-
-    closeSheet(): void {
-        this.sheet = null
-    }
-
-    pickSub(id: string): void {
-        if (!this.sheet) return
-
-        const rubrique = this.sheet
-        updateLayout((layout) => {
-            layout.subs = { ...layout.subs, [rubrique]: id }
-        })
-    }
-
-    toggleLarge(): void {
-        if (!this.openRubrique || !this.openSub) return
-
-        const key = `${this.openRubrique.id}/${this.openSub.id}`
-        this.largeOverride = { ...this.largeOverride, [key]: !this.largeOpen }
-    }
-
-    hideRubrique(id: string): void {
-        updateLayout((layout) => {
-            layout.hidden = [...layout.hidden.filter((item) => item !== id), id]
-            layout.detached = layout.detached.filter((item) => item.id !== id)
-        })
-        if (this.sheet === id) this.sheet = null
-    }
-
-    restoreRubrique(id: string): void {
-        updateLayout((layout) => {
-            layout.hidden = layout.hidden.filter((item) => item !== id)
-        })
-    }
-
-    resetLayout(): void {
-        const fresh = defaultLayout()
-        updateLayout((layout) => {
-            layout.hidden = fresh.hidden
-            layout.detached = fresh.detached
-        })
+        )
     }
 }
 </script>
-
-<style scoped>
-.tetris-page__header {
-    position: relative;
-    z-index: 3;
-}
-
-.tetris-page__main {
-    position: relative;
-    z-index: 1;
-}
-
-.tetris-page__main--front {
-    z-index: 6;
-}
-
-.tetris-page__guide-x,
-.tetris-page__guide-y {
-    position: fixed;
-    pointer-events: none !important;
-    background: rgba(255, 176, 31, 0.7);
-    box-shadow: 0 0 8px rgba(255, 176, 31, 0.8);
-}
-
-.tetris-page__guide-x {
-    top: 0;
-    bottom: 0;
-    width: 1px;
-}
-
-.tetris-page__guide-y {
-    left: 0;
-    right: 0;
-    height: 1px;
-}
-
-.tetris-page__widgets--behind {
-    opacity: 0.25;
-}
-
-.tetris-page__widgets {
-    position: fixed;
-    inset: 0;
-    z-index: 2;
-    pointer-events: none;
-    transition: opacity 0.2s;
-}
-
-.tetris-page__widgets > * {
-    pointer-events: auto;
-}
-
-.tetris-page__large {
-    position: fixed;
-    z-index: 4;
-    left: 36px;
-    right: 36px;
-    top: 112px;
-    bottom: 104px;
-}
-
-.tetris-page__bottom {
-    position: fixed;
-    z-index: 5;
-    left: 50%;
-    bottom: 26px;
-    transform: translateX(-50%);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
-    width: min(960px, 92vw);
-}
-</style>

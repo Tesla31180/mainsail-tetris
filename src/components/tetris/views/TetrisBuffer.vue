@@ -167,7 +167,7 @@ export default class TetrisBuffer extends Mixins(TetrisMixin) {
 
 .tetris-buffer__prompt {
     font:
-        500 14px 'JetBrains Mono Variable',
+        500 var(--t-small) 'JetBrains Mono Variable',
         monospace;
     color: #ffb01f;
 }
@@ -185,8 +185,8 @@ export default class TetrisBuffer extends Mixins(TetrisMixin) {
 }
 
 .tetris-buffer__send {
-    width: 28px;
-    height: 28px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     border: none;
     background: #ffb01f;

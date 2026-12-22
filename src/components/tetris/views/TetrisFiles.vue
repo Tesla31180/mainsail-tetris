@@ -1,7 +1,5 @@
 <template>
-    <tetris-gcodes v-if="compact" />
     <div
-        v-else
         class="tetris-files"
         @dragover.prevent="dragOver = true"
         @dragleave.self="dragOver = false"
@@ -35,14 +33,13 @@
                             <th>Nom</th>
                             <th>Durée</th>
                             <th>Filament</th>
-                            <th>Couche</th>
                             <th>Modifié</th>
                             <th>État</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-if="path !== ''" @click="goUp">
-                            <td colspan="6">
+                            <td colspan="5">
                                 <span class="tetris-files__name">
                                     <span class="tetris-files__icon">↰</span>
                                     Dossier parent
@@ -68,14 +65,13 @@
                             </td>
                             <td class="dot tetris-files__dur">{{ file.isDirectory ? '' : duration(file) }}</td>
                             <td>{{ file.isDirectory ? '' : filament(file) }}</td>
-                            <td>{{ file.layer_height ? formatLayer(file.layer_height) : '' }}</td>
                             <td class="note">{{ modified(file) }}</td>
                             <td>
                                 <span class="mono" :style="{ color: tagColor(file) }">{{ tag(file) }}</span>
                             </td>
                         </tr>
                         <tr v-if="!shownFiles.length">
-                            <td colspan="6" class="empty">
+                            <td colspan="5" class="empty">
                                 {{ search ? 'Aucun fichier ne correspond.' : 'Dossier vide.' }}
                             </td>
                         </tr>
@@ -136,7 +132,6 @@
             <div v-else class="empty">Choisis un fichier pour voir ses détails. Double-clic : imprimer.</div>
         </aside>
 
-        <tetris-start-dialog v-model="showStart" :file="startFile" />
         <tetris-prompt
             v-model="prompt.open"
             :title="prompt.title"
@@ -147,10 +142,8 @@
 </template>
 
 <script lang="ts">
-import { Component, Mixins, Prop, Ref, Watch } from 'vue-property-decorator'
+import { Component, Mixins, Ref, Watch } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
-import TetrisGcodes from '@/components/tetris/views/TetrisGcodes.vue'
-import TetrisStartDialog from '@/components/tetris/views/TetrisStartDialog.vue'
 import TetrisPrompt from '@/components/tetris/TetrisPrompt.vue'
 import { FileStateGcodefile } from '@/store/files/types'
 import { escapePath, formatFilesize } from '@/plugins/helpers'
@@ -164,11 +157,9 @@ const SORT_LABELS: Record<SortMode, string> = { recent: 'récents', name: 'nom',
 
 /** Fichiers › G-codes: the whole gcode manager (folders, upload, start, viewer, rename, delete) */
 @Component({
-    components: { TetrisGcodes, TetrisStartDialog, TetrisPrompt },
+    components: { TetrisPrompt },
 })
 export default class TetrisFiles extends Mixins(TetrisMixin) {
-    @Prop({ type: Boolean, default: false }) readonly compact!: boolean
-
     @Ref('upload') readonly uploadInput!: HTMLInputElement
 
     path = ''
@@ -178,8 +169,6 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
     deleteArmed = false
     deleteTimer: ReturnType<typeof setTimeout> | null = null
     dragOver = false
-    showStart = false
-    startFile: FileStateGcodefile | null = null
     prompt: { open: boolean; title: string; initial: string; ok: string; target: FileStateGcodefile | null } = {
         open: false,
         title: '',
@@ -343,13 +332,12 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
     openStart(file: FileStateGcodefile): void {
         if (file.isDirectory || this.printerIsPrinting) return
 
-        this.startFile = file
-        this.showStart = true
+        this.openLaunch(file)
     }
 
     openViewer(file: FileStateGcodefile): void {
         tetrisBus.viewerFile = file.full_filename
-        this.$root.$emit('tetris-open', { rubrique: 'fichiers', sub: 'visionneuse' })
+        this.openPage('fichiers/visionneuse')
     }
 
     download(file: FileStateGcodefile): void {
@@ -421,7 +409,7 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
 <style scoped>
 .tetris-files {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
+    grid-template-columns: minmax(0, 1fr) 260px;
     gap: 18px;
     height: 100%;
     min-height: 0;
@@ -448,7 +436,8 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
 .tetris-files__crumb {
     background: none;
     border: none;
-    padding: 0;
+    padding: 0 4px;
+    min-height: 40px;
     cursor: pointer;
     color: #ffb01f !important;
 }
@@ -510,7 +499,7 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
     border-radius: 16px;
     border: 1px dashed rgba(255, 176, 31, 0.35);
     color: #a89b85;
-    font-size: 13px;
+    font-size: var(--t-small);
     transition: background 0.25s;
 }
 
@@ -553,7 +542,7 @@ export default class TetrisFiles extends Mixins(TetrisMixin) {
 }
 
 .tetris-files__meta .mono {
-    font-size: 9.5px;
+    font-size: var(--t-small);
 }
 
 .tetris-files__meta-value {

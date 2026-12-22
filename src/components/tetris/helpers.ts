@@ -12,7 +12,7 @@ export const PAUSE_ORANGE = '#FF8A3D'
 export const OFF_WHITE = '#F3EBDD'
 export const MUTED = '#A89B85'
 export const INK = '#1A1206'
-export const SERIE_BLUE = '#9AA9FF'
+export const CREAM = '#FFE9B8'
 
 /** Temperature gradient: slate (cold) → warm grey → sodium → ember (very hot) */
 const HEAT_STOPS: [number, [number, number, number]][] = [

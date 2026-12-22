@@ -200,7 +200,7 @@ export default class TetrisTune extends Mixins(TetrisMixin) {
         const undo = undoCommands(rows, this.values)
         this.commands.forEach((command) => this.sendGcode(command))
         if (undo.length) {
-            this.$root.$emit('tetris-undo', { text: `${this.title} → appliqué`, undo: undo.join('\n') })
+            this.$root.$emit('tetris-say', { text: `${this.title} → appliqué`, undo: undo.join('\n') })
         }
     }
 }
@@ -229,7 +229,7 @@ export default class TetrisTune extends Mixins(TetrisMixin) {
 
 .tetris-tune__sub {
     display: block;
-    font-size: 9.5px;
+    font-size: var(--t-small);
 }
 
 .tetris-tune__num {
@@ -266,7 +266,7 @@ export default class TetrisTune extends Mixins(TetrisMixin) {
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.35);
     color: #ffd27a;
-    font-size: 12px;
+    font-size: var(--t-small);
     white-space: pre-wrap;
     word-break: break-all;
     user-select: all;

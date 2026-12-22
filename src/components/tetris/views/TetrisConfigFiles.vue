@@ -1,25 +1,31 @@
 <template>
-    <div>
-        <div class="scroll tetris-config__list">
-            <button v-for="file in files" :key="file.path" class="act tetris-config__row" @click="open(file)">
-                <span class="tetris-config__names">
-                    <span>{{ file.path }}</span>
-                    <span class="mono tetris-config__hint">{{ file.hint }}</span>
-                </span>
-                <span class="mono">ouvrir</span>
+    <tetris-editor v-if="opened" :key="opened.path" :path="opened.path" :writable="opened.writable" @close="close" />
+    <div v-else class="t-col">
+        <p class="note">Touche un fichier pour l’ouvrir en grand. Une copie est gardée avant chaque enregistrement.</p>
+        <div class="t-results">
+            <button v-for="file in files" :key="file.path" class="t-result" @click="open(file)">
+                <b>{{ file.path }}</b>
+                <span class="soft">modifié le {{ file.hint }}</span>
             </button>
-            <div v-if="!files.length" class="empty">Aucun fichier de configuration chargé.</div>
         </div>
-        <p class="note tetris-config__note">
-            L’éditeur de Mainsail s’ouvre par-dessus. Pour les autres dossiers (logs, sauvegardes) : Machine › Système ›
-            Mainsail classique.
-        </p>
+        <div v-if="!files.length" class="empty">Aucun fichier de configuration.</div>
+        <div class="t-row">
+            <button class="act" @click="naming = true">Nouveau fichier</button>
+            <button class="act" @click="$refs.upload.click()">Importer</button>
+            <button class="act" :disabled="!files.length" @click="backupAll">Tout télécharger</button>
+            <input ref="upload" type="file" multiple hidden @change="importFiles" />
+        </div>
+        <tetris-prompt v-model="naming" title="Nom du nouveau fichier" ok-label="Créer" @confirm="create" />
     </div>
 </template>
 
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
+import TetrisPrompt from '@/components/tetris/TetrisPrompt.vue'
+import TetrisEditor from '@/components/tetris/views/TetrisEditor.vue'
+import { BACKUP_DIR } from '@/components/tetris/editor'
+import { tetrisBus } from '@/components/tetris/layout'
 import { FileStateDirectoryListing, FileStateFile } from '@/store/files/types'
 
 const CONFIG_ROOT = 'config'
@@ -32,14 +38,17 @@ interface ConfigRow {
     hint: string
 }
 
-/** Fichiers › Configuration: config files (root and first-level folders), opened in the Mainsail editor */
-@Component
+/** Fichiers › Configuration: config files (root and first-level folders), opened in the page */
+@Component({ components: { TetrisEditor, TetrisPrompt } })
 export default class TetrisConfigFiles extends Mixins(TetrisMixin) {
+    opened: { path: string; writable: boolean } | null = null
+    naming = false
+
     get subDirectories(): string[] {
         const root: FileStateDirectoryListing | null = this.$store.getters['files/getDirectory'](CONFIG_ROOT)
 
         return (root?.items ?? [])
-            .filter((item) => item.isDirectory && !item.filename.startsWith('.'))
+            .filter((item) => item.isDirectory && !item.filename.startsWith('.') && item.filename !== BACKUP_DIR)
             .map((item) => item.filename)
     }
 
@@ -80,43 +89,57 @@ export default class TetrisConfigFiles extends Mixins(TetrisMixin) {
         })
     }
 
+    beforeDestroy(): void {
+        tetrisBus.editing = false
+    }
+
     open(row: ConfigRow): void {
-        this.$store.dispatch('editor/openFile', {
-            root: CONFIG_ROOT,
-            path: row.dir,
-            filename: row.file.filename,
-            size: row.file.size,
-            permissions: row.file.permissions,
+        this.show(row.path, row.file.permissions.includes('w'))
+    }
+
+    show(path: string, writable = true): void {
+        this.opened = { path, writable }
+        tetrisBus.editing = true
+    }
+
+    close(): void {
+        this.opened = null
+        tetrisBus.editing = false
+    }
+
+    async create(name: string): Promise<void> {
+        const filename = /\.\w+$/.test(name) ? name : `${name}.cfg`
+        if (this.files.some((file) => file.path === filename)) {
+            this.say(`${filename} existe déjà.`)
+            return
+        }
+        await this.upload([new File([''], filename)])
+        this.show(filename)
+    }
+
+    async importFiles(event: Event): Promise<void> {
+        const input = event.target as HTMLInputElement
+        const files = [...(input.files ?? [])]
+        input.value = ''
+        const known = files.filter((file) => this.files.some((row) => row.path === file.name)).map((file) => file.name)
+        const question = `${known.join(', ')} existe déjà. Importe encore une fois pour remplacer.`
+        if (known.length && !this.confirmed('import', question)) return
+
+        await this.upload(files)
+    }
+
+    async upload(files: File[]): Promise<void> {
+        await this.$store.dispatch('files/uploadFiles', {
+            files: files.map((file) => ({ file, path: '', root: CONFIG_ROOT })),
+        })
+    }
+
+    async backupAll(): Promise<void> {
+        await this.$store.dispatch('files/downloadZip', {
+            files: this.files.map((file) => `${CONFIG_ROOT}/${file.path}`),
+            directories: [],
+            dest: `${CONFIG_ROOT}/config-tetris.zip`,
         })
     }
 }
 </script>
-
-<style scoped>
-.tetris-config__list {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-height: 320px;
-    padding-right: 4px;
-}
-
-.tetris-config__row {
-    flex: none;
-    min-height: 52px;
-}
-
-.tetris-config__names {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.tetris-config__hint {
-    font-size: 10px;
-}
-
-.tetris-config__note {
-    margin: 10px 0 0;
-}
-</style>

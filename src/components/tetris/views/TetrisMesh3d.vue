@@ -1,5 +1,5 @@
 <template>
-    <div class="tetris-mesh3d" :class="{ 'tetris-mesh3d--compact': compact }">
+    <div class="tetris-mesh3d">
         <div class="tetris-mesh3d__stage">
             <svg v-if="polygons.length" :viewBox="viewBox" role="img" :aria-label="label" class="tetris-mesh3d__svg">
                 <path
@@ -13,7 +13,7 @@
                 </path>
             </svg>
             <div v-else class="tetris-mesh3d__none mono">Aucun maillage chargé</div>
-            <div v-if="!compact" class="mono tetris-mesh3d__caption">{{ caption }}</div>
+            <div class="mono tetris-mesh3d__caption">{{ caption }}</div>
             <div class="t-row tetris-mesh3d__views">
                 <button class="chip" title="Tourner" aria-label="Tourner la vue" @click="rotation = (rotation + 1) % 4">
                     ⟳ {{ rotationLabel }}
@@ -32,7 +32,7 @@
             </div>
         </div>
 
-        <aside v-if="!compact" class="tetris-mesh3d__side">
+        <aside class="tetris-mesh3d__side">
             <div class="tetris-mesh3d__stats">
                 <div v-for="stat in stats" :key="stat.label" class="card">
                     <div class="mono">{{ stat.label }}</div>
@@ -101,7 +101,7 @@
 </template>
 
 <script lang="ts">
-import { Component, Mixins, Prop } from 'vue-property-decorator'
+import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import TetrisPrompt from '@/components/tetris/TetrisPrompt.vue'
 import { formatNumber, heat } from '@/components/tetris/helpers'
@@ -122,8 +122,6 @@ interface Polygon {
     components: { TetrisPrompt },
 })
 export default class TetrisMesh3d extends Mixins(TetrisMixin) {
-    @Prop({ type: Boolean, default: false }) readonly compact!: boolean
-
     rotation = 0
     relief = 50
     source: 'mesh' | 'probed' = 'mesh'
@@ -293,10 +291,6 @@ export default class TetrisMesh3d extends Mixins(TetrisMixin) {
     min-height: 0;
 }
 
-.tetris-mesh3d--compact {
-    grid-template-columns: minmax(0, 1fr);
-}
-
 .tetris-mesh3d__stage {
     position: relative;
     min-height: 260px;
@@ -362,7 +356,7 @@ export default class TetrisMesh3d extends Mixins(TetrisMixin) {
 }
 
 .tetris-mesh3d__stats .mono {
-    font-size: 9.5px;
+    font-size: var(--t-small);
 }
 
 .tetris-mesh3d__stat {
@@ -371,7 +365,7 @@ export default class TetrisMesh3d extends Mixins(TetrisMixin) {
 }
 
 .tetris-mesh3d__stat span {
-    font-size: 13px;
+    font-size: var(--t-small);
 }
 
 .tetris-mesh3d__relief input {

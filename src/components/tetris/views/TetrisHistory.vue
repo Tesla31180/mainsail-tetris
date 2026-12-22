@@ -1,6 +1,6 @@
 <template>
-    <div class="tetris-history" :class="{ 'tetris-history--compact': compact }">
-        <div v-if="!compact" class="tetris-history__totals">
+    <div class="tetris-history">
+        <div class="tetris-history__totals">
             <div v-for="total in totals" :key="total.label" class="card">
                 <div class="mono">{{ total.label }}</div>
                 <div class="dot tetris-history__total">
@@ -11,7 +11,7 @@
         </div>
 
         <div class="tetris-history__body">
-            <div v-if="!compact" class="card tetris-history__chart">
+            <div class="card tetris-history__chart">
                 <div class="t-row tetris-history__chart-head">
                     <span class="mono">Impressions par semaine</span>
                     <span class="note">
@@ -44,12 +44,13 @@
                             rx="2"
                             fill="#FF5E1A" />
                         <text
+                            v-if="index % 3 === 2"
                             :x="barX(index) + barWidth / 2"
-                            y="290"
-                            fill="#7D7262"
-                            font-size="10"
+                            y="296"
+                            fill="#B9AA92"
+                            font-size="28"
                             text-anchor="middle"
-                            font-family="JetBrains Mono Variable, monospace">
+                            font-family="Urbanist Variable, sans-serif">
                             {{ week.label }}
                         </text>
                     </g>
@@ -57,7 +58,7 @@
             </div>
 
             <div class="tetris-history__list">
-                <div v-if="!compact" class="t-row">
+                <div class="t-row">
                     <button
                         v-for="option in filters"
                         :key="option.id"
@@ -78,7 +79,7 @@
                             {{ statusText(job.status) }}
                         </span>
                         <button
-                            v-if="!compact && job.exists && job.status !== 'in_progress'"
+                            v-if="job.exists && job.status !== 'in_progress'"
                             class="chip"
                             :disabled="printerIsPrinting"
                             @click="reprint(job)">
@@ -89,22 +90,18 @@
                 </div>
             </div>
         </div>
-
-        <tetris-start-dialog v-model="showStart" :file="startFile" />
     </div>
 </template>
 
 <script lang="ts">
-import { Component, Mixins, Prop } from 'vue-property-decorator'
+import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
-import TetrisStartDialog from '@/components/tetris/views/TetrisStartDialog.vue'
 import { ServerHistoryStateJob } from '@/store/server/history/types'
 import { FileStateGcodefile } from '@/store/files/types'
 import { formatDuration, formatNumber, MUTED, ORANGE, YELLOW } from '@/components/tetris/helpers'
 
 const WEEKS = 12
 const WEEK = 7 * 24 * 3600 * 1000
-const COMPACT_JOBS = 8
 const OK_STATUSES = ['completed', 'in_progress']
 
 type Filter = 'all' | 'ok' | 'ko'
@@ -115,15 +112,9 @@ function isFailed(status: string): boolean {
 }
 
 /** Fichiers › Historique: totals, prints per week, the list of prints with « relancer » */
-@Component({
-    components: { TetrisStartDialog },
-})
+@Component
 export default class TetrisHistory extends Mixins(TetrisMixin) {
-    @Prop({ type: Boolean, default: false }) readonly compact!: boolean
-
     filter: Filter = 'all'
-    showStart = false
-    startFile: FileStateGcodefile | null = null
     barWidth = 34
 
     filters: { id: Filter; label: string }[] = [
@@ -144,7 +135,7 @@ export default class TetrisHistory extends Mixins(TetrisMixin) {
             return true
         })
 
-        return this.compact ? jobs.slice(0, COMPACT_JOBS) : jobs
+        return jobs
     }
 
     get totals(): { label: string; value: string; unit: string }[] {
@@ -235,8 +226,7 @@ export default class TetrisHistory extends Mixins(TetrisMixin) {
         const file: FileStateGcodefile | null = this.$store.getters['files/getGcodeFile'](job.filename)
         if (!file) return
 
-        this.startFile = file
-        this.showStart = true
+        this.openLaunch(file)
     }
 
     exportCsv(): void {
@@ -276,7 +266,7 @@ export default class TetrisHistory extends Mixins(TetrisMixin) {
 }
 
 .tetris-history__totals .mono {
-    font-size: 9.5px;
+    font-size: var(--t-small);
 }
 
 .tetris-history__total {
@@ -294,10 +284,6 @@ export default class TetrisHistory extends Mixins(TetrisMixin) {
     gap: 14px;
     flex: 1;
     min-height: 0;
-}
-
-.tetris-history--compact .tetris-history__body {
-    grid-template-columns: minmax(0, 1fr);
 }
 
 .tetris-history__chart {
@@ -358,6 +344,6 @@ export default class TetrisHistory extends Mixins(TetrisMixin) {
 }
 
 .tetris-history__hint {
-    font-size: 10px !important;
+    font-size: var(--t-small) !important;
 }
 </style>

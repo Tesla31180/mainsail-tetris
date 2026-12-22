@@ -107,12 +107,12 @@
 import { Component, Mixins, Prop, Ref } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import { PrinterTempHistoryStateSourceEntry } from '@/store/printer/tempHistory/types'
-import { formatClock, formatNumber, ORANGE, SERIE_BLUE, YELLOW } from '@/components/tetris/helpers'
+import { formatClock, formatNumber, ORANGE, CREAM, YELLOW } from '@/components/tetris/helpers'
 import { findMarks } from '@/components/tetris/chartMarks'
 
 const MAX_POINTS = 300
 const MINUTE = 60 * 1000
-const SERIE_COLORS = [YELLOW, SERIE_BLUE, '#9A8F78', ORANGE]
+const SERIE_COLORS = [YELLOW, CREAM, '#9A8F78', ORANGE]
 
 type RangeId = '10' | '30' | '60' | 'all'
 
@@ -152,7 +152,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
         if (this.kind === 'main') {
             return [
                 { key: 'extruder', label: 'Buse', color: YELLOW, targetKey: 'extruder-target' },
-                { key: 'heater_bed', label: 'Plateau', color: SERIE_BLUE, targetKey: 'heater_bed-target' },
+                { key: 'heater_bed', label: 'Plateau', color: CREAM, targetKey: 'heater_bed-target' },
             ].filter((serie) => this.printerObject(serie.key).temperature !== undefined)
         }
 
@@ -462,7 +462,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
 }
 
 .tetris-chart__live {
-    font-size: 13px;
+    font-size: var(--t-small);
     margin-left: 4px;
     color: #f3ebdd;
 }
@@ -487,7 +487,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     position: absolute;
     left: 0;
     top: -14px;
-    font-size: 9px;
+    font-size: var(--t-small);
 }
 
 .tetris-chart__svg {
@@ -504,7 +504,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     right: 0;
     transform: translateY(-130%);
     font:
-        600 11px 'Urbanist Variable',
+        600 var(--t-small) 'Urbanist Variable',
         sans-serif;
     color: #f3ebdd;
     display: flex;
@@ -545,7 +545,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
 }
 
 .tetris-chart__tip-time {
-    font-size: 10px;
+    font-size: var(--t-small);
     color: #ffb01f;
 }
 
@@ -554,7 +554,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     align-items: center;
     gap: 6px;
     font:
-        500 12px 'Urbanist Variable',
+        500 var(--t-small) 'Urbanist Variable',
         sans-serif;
     margin-top: 4px;
 }
@@ -562,7 +562,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
 .tetris-chart__tip-value {
     margin-left: auto;
     padding-left: 10px;
-    font-size: 14px;
+    font-size: var(--t-small);
 }
 
 .tetris-chart__empty {
@@ -580,7 +580,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
 }
 
 .tetris-chart__axis .mono {
-    font-size: 9px;
+    font-size: var(--t-small);
 }
 
 .tetris-chart__note {

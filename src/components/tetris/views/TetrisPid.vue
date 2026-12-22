@@ -32,7 +32,6 @@
                 :title="command"
                 @click="run">
                 {{ armed ? 'Confirmer ?' : `Calibrer à ${target} °C` }}
-                <span class="mono">{{ armed ? 'cliquer encore' : 'PID_CALIBRATE' }}</span>
             </button>
         </div>
         <p class="note tetris-pid__note">{{ note }}</p>
@@ -158,7 +157,7 @@ export default class TetrisPid extends Mixins(TetrisMixin) {
     background: rgba(255, 176, 31, 0.06);
     color: #f3ebdd;
     font:
-        500 14px 'JetBrains Mono Variable',
+        500 var(--t-small) 'JetBrains Mono Variable',
         monospace;
     padding: 0 8px;
     appearance: textfield;

@@ -45,7 +45,7 @@ export default class TetrisConsoleHelp extends Mixins(TetrisMixin) {
 
     pick(command: string): void {
         tetrisBus.consoleDraft = `${command} `
-        this.$root.$emit('tetris-open', { rubrique: 'console', sub: 'journal' })
+        this.openPage('machine/console', 'journal')
     }
 }
 </script>
@@ -96,6 +96,6 @@ export default class TetrisConsoleHelp extends Mixins(TetrisMixin) {
 }
 
 .tetris-help__text {
-    font-size: 12.5px;
+    font-size: var(--t-small);
 }
 </style>

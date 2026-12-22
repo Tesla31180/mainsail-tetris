@@ -1,6 +1,8 @@
 // Fake Moonraker for visual checks of Tetris: serves dist/ and answers the JSON-RPC calls of Mainsail.
 // Usage (depuis la racine du dépôt, après npm run build) :
-//   node tetris/outils/faux-moonraker.mjs dist 8090 printing|paused|idle|shutdown
+//   node tetris/outils/faux-moonraker.mjs dist 8090 printing|paused|prep|idle|standby|shutdown
+// Pendant l'essai : POST /_etat {status, message} change l'état, GET /_journal liste les commandes reçues,
+// POST /_coupure?s=5 coupe la connexion quelques secondes.
 import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -28,7 +30,8 @@ const MESH = [
     [-0.164441, -0.089259, -0.066577, -0.049622, -0.034785, -0.04404, -0.067392, -0.116578, -0.21493, -0.340782],
 ]
 
-const printing = SCENARIO === 'printing' || SCENARIO === 'paused'
+const preparing = SCENARIO === 'prep'
+const printing = SCENARIO === 'printing' || SCENARIO === 'paused' || preparing
 const FILE = 'Aile x 10_PLANATURAL_4h3m.gcode'
 
 const macros = [
@@ -125,7 +128,7 @@ const settings = {
     ...Object.fromEntries(macros.map((name) => [`gcode_macro ${name.toLowerCase()}`, { gcode: '' }])),
     'gcode_macro start_print': {
         description: 'Démarrage : chauffe, palpage, maillage',
-        gcode: '{% set BED = params.BED|default(60)|float %}\n{% set EXTRUDER = params.EXTRUDER|default(215)|float %}\n{% set MATERIAL = params.MATERIAL|default("PLA") %}\nG28',
+        gcode: '{% set soak_froid = 12 %}\n{% set soak_chaud = 5 %}\n{% set BED = params.BED|default(60)|float %}\n{% set EXTRUDER = params.EXTRUDER|default(215)|float %}\n{% set MATERIAL = params.MATERIAL|default("PLA") %}\nG28',
     },
     'gcode_macro clean_nozzle': { gcode: '{% set PASSES = params.PASSES|default(4)|int %}\nG28' },
     'gcode_macro nettoyage_x': {
@@ -145,24 +148,24 @@ const status = {
     print_stats: {
         state: SCENARIO === 'paused' ? 'paused' : printing ? 'printing' : SCENARIO === 'idle' ? 'complete' : 'standby',
         filename: FILE,
-        print_duration: 5580,
-        total_duration: 5760,
-        filament_used: 12000,
-        info: { current_layer: 308, total_layer: 833 },
+        print_duration: preparing ? 0 : 5580,
+        total_duration: preparing ? 420 : 5760,
+        filament_used: preparing ? 0 : 31000,
+        info: { current_layer: preparing ? 0 : 308, total_layer: 833 },
         message: '',
     },
     virtual_sdcard: {
-        progress: printing ? 0.37 : 1,
+        progress: preparing ? 0.001 : printing ? 0.37 : 1,
         file_position: printing ? 333063 : 0,
         is_active: printing,
         file_path: FILE,
     },
-    display_status: { progress: printing ? 0.37 : 0, message: '' },
+    display_status: { progress: preparing ? 0 : printing ? 0.37 : 0, message: '' },
     idle_timeout: { state: printing ? 'Printing' : 'Idle', printing_time: 5580 },
     pause_resume: { is_paused: SCENARIO === 'paused' },
     extruder: {
-        temperature: printing ? 214.6 : 31.2,
-        target: printing ? 215 : 0,
+        temperature: preparing ? 140.2 : printing ? 214.6 : 31.2,
+        target: preparing ? 140 : printing ? 215 : 0,
         power: 0.4,
         can_extrude: true,
         pressure_advance: 0.058,
@@ -170,7 +173,10 @@ const status = {
     },
     'output_pin ssr_vacuum': { value: printing ? 1 : 0 },
     firmware_retraction: { retract_length: 0.8, retract_speed: 35, unretract_extra_length: 0, unretract_speed: 35 },
-    motion_report: { live_velocity: printing ? 142.3 : 0, live_extruder_velocity: printing ? 4.9 : 0 },
+    motion_report: {
+        live_velocity: printing && !preparing ? 142.3 : 0,
+        live_extruder_velocity: printing && !preparing ? 4.9 : 0,
+    },
     'gcode_macro _MATERIAUX': {
         table: {
             PLA: { pa: 0.05, ret: 0.8, rspd: 35, uspd: 35 },
@@ -183,7 +189,7 @@ const status = {
         },
     },
     heater_bed: { temperature: printing ? 60.1 : 38.4, target: printing ? 60 : 0, power: 0.3 },
-    fan: { speed: printing ? 0.8 : 0, rpm: null },
+    fan: { speed: printing && !preparing ? 0.8 : 0, rpm: null },
     gcode_move: {
         speed_factor: 1,
         extrude_factor: 1,
@@ -304,6 +310,12 @@ const gcodeStore = [
     ['// buffer : T0 en FEED', 'response'],
     ['ok', 'response'],
 ].map(([message, type], i) => ({ message, type, time: now - 600 + i * 60 }))
+if (preparing)
+    gcodeStore.push({
+        message: '// Soak plateau : 12 min (plateau a 22 C au lancement)',
+        type: 'response',
+        time: now - 250,
+    })
 
 const tetrisDb = {}
 const timelapseSettings = {
@@ -321,8 +333,66 @@ const timelapseSettings = {
     blockedsettings: [],
 }
 
+// fichiers de config en mémoire : lus, copiés et enregistrés pendant l'essai
+const configFiles = {
+    'printer.cfg': [
+        '# Imprimante de test',
+        '[include macros/*.cfg]',
+        '',
+        '[printer]',
+        'kinematics: cartesian',
+        'max_velocity: 200',
+        'max_accel: 3000   # mm/s2',
+        '',
+        '[extruder]',
+        'nozzle_diameter: 0.4',
+        'max_temp: 280',
+        '',
+        '[gcode_macro START_PRINT]',
+        'gcode:',
+        '    {% set bed = params.BED_TEMP|default(60)|int %}',
+        '    M140 S{bed}',
+        '',
+    ].join('\n'),
+    'moonraker.conf': '[server]\nhost: 0.0.0.0\n',
+    'mainsail.cfg': '[virtual_sdcard]\npath: ~/printer_data/gcodes\n',
+}
+const startLines = {
+    [FILE]: 'START_PRINT BED_TEMP=60 EXTRUDER_TEMP=215 TOOL=0 FILAMENT="PLA NATURAL"',
+    'Support moteur Y.gcode': 'START_PRINT BED_TEMP=80 EXTRUDER_TEMP=240 TOOL=0 FILAMENT="PETG"',
+}
+const journal = []
+let cutUntil = 0
+
+function broadcast(method, params) {
+    const text = JSON.stringify({ jsonrpc: '2.0', method, params })
+    wss.clients.forEach((client) => client.send(text))
+}
+
+/** Merges a change into the printer status and publishes it, like Moonraker */
+function setStatus(change) {
+    for (const [name, value] of Object.entries(change)) status[name] = { ...status[name], ...value }
+    broadcast('notify_status_update', [change, Date.now() / 1000])
+}
+
 function rpc(method, params) {
     switch (method) {
+        case 'server.files.post_directory':
+            return { item: { path: params.path, root: 'config' }, action: 'create_dir' }
+        case 'server.files.copy': {
+            const strip = (name) => name.replace(/^config\//, '')
+            if (!(strip(params.source) in configFiles)) throw { code: 404, message: 'File does not exist' }
+            configFiles[strip(params.dest)] = configFiles[strip(params.source)]
+            return { item: { path: params.dest, root: 'config' }, action: 'create_file' }
+        }
+        case 'printer.print.start':
+            journal.push(`print.start ${params.filename}`)
+            setStatus({
+                print_stats: { state: 'printing', filename: params.filename, print_duration: 0, total_duration: 1 },
+                extruder: { target: 140 },
+                heater_bed: { target: 60 },
+            })
+            return 'ok'
         case 'server.connection.identify':
             return { connection_id: 1 }
         case 'server.info':
@@ -479,11 +549,12 @@ function rpc(method, params) {
                 layer_height: 0.24,
                 first_layer_height: 0.24,
                 object_height: 200,
-                filament_total: 32000,
+                filament_total: 84000,
+                filament_weight_total: 251,
                 slicer: 'OrcaSlicer',
                 gcode_start_byte: 100,
                 gcode_end_byte: 900000,
-                thumbnails: [],
+                thumbnails: [{ width: 300, height: 300, size: 4000, relative_path: '.thumbs/piece.svg' }],
             }
         }
         case 'server.gcode_store':
@@ -704,6 +775,7 @@ function rpc(method, params) {
             }
         }
         case 'printer.gcode.script':
+            journal.push(params.script)
             return 'ok'
         case 'server.sensors.list':
             return { sensors: {} }
@@ -725,8 +797,77 @@ const types = {
     '.ico': 'image/x-icon',
     '.webmanifest': 'application/manifest+json',
 }
-const server = http.createServer((req, res) => {
+function body(req) {
+    return new Promise((resolve) => {
+        const parts = []
+        req.on('data', (part) => parts.push(part))
+        req.on('end', () => resolve(Buffer.concat(parts).toString()))
+    })
+}
+
+/** Answers of Moonraker over http, and the controls of the test; false: a file of dist/ */
+async function api(req, res, url) {
+    const send = (type, text) => {
+        res.writeHead(200, { 'Content-Type': type })
+        res.end(text)
+        return true
+    }
+    if (url === '/_journal') return send('application/json', JSON.stringify({ journal, configFiles }))
+    if (url === '/_etat') {
+        const { status: change, message } = JSON.parse(await body(req))
+        if (change) setStatus(change)
+        if (message) broadcast('notify_gcode_response', [message])
+        return send('text/plain', 'ok')
+    }
+    if (url === '/_coupure') {
+        cutUntil = Date.now() + Number(new URL(req.url, 'http://x').searchParams.get('s') ?? 5) * 1000
+        wss.clients.forEach((client) => client.terminate())
+        return send('text/plain', 'ok')
+    }
+    if (url === '/server/files/upload') {
+        const text = await body(req)
+        const field = (name) =>
+            new RegExp(
+                `name="${name}"(?:; filename="([^"]*)")?[^\\r]*\\r\\n(?:Content-Type[^\\r]*\\r\\n)?\\r\\n([\\s\\S]*?)\\r\\n--`
+            ).exec(text)
+        const file = field('file')
+        const dir = field('path')?.[2] ?? ''
+        const name = dir ? `${dir}/${file[1]}` : file[1]
+        if ((field('root')?.[2] ?? 'gcodes') === 'config') configFiles[name] = file[2]
+        else files.unshift({ filename: name, estimated_time: 0, modified: Date.now() / 1000, size: file[2].length })
+        broadcast('notify_filelist_changed', [
+            {
+                action: 'create_file',
+                item: {
+                    root: field('root')?.[2] ?? 'gcodes',
+                    path: name,
+                    modified: Date.now() / 1000,
+                    size: 100,
+                    permissions: 'rw',
+                },
+            },
+        ])
+        return send('application/json', JSON.stringify({ item: { path: name, root: 'config' } }))
+    }
+    if (url.startsWith('/server/files/config/')) {
+        const name = url.slice('/server/files/config/'.length)
+        return send('text/plain', configFiles[name] ?? `# ${name}\n[gcode_macro EXEMPLE]\ngcode:\n    G28\n`)
+    }
+    if (url.endsWith('/piece.svg'))
+        return send(
+            'image/svg+xml',
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><path d="M60 220 150 60 240 220 150 260z" fill="#F08A00"/><path d="M150 60 240 220 150 260z" fill="#C46812"/></svg>'
+        )
+    if (url.startsWith('/server/files/gcodes/')) {
+        const name = url.slice('/server/files/gcodes/'.length)
+        return send('text/plain', `; HEADER\n${'; thumbnail AAAA\n'.repeat(4000)}${startLines[name] ?? 'G28'}\nG1 X1\n`)
+    }
+    return false
+}
+
+const server = http.createServer(async (req, res) => {
     const url = decodeURIComponent(req.url.split('?')[0])
+    if (await api(req, res, url)) return
     let file = path.join(DIST, url)
     if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory())
         file = path.join(DIST, 'index.html')
@@ -736,6 +877,10 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({ server, path: '/websocket' })
 wss.on('connection', (ws) => {
+    if (Date.now() < cutUntil) {
+        ws.terminate()
+        return
+    }
     console.log('conn')
     ws.on('close', (c, r) => {
         console.log('closed', c, String(r))
@@ -767,8 +912,8 @@ wss.on('connection', (ws) => {
                     method: 'notify_status_update',
                     params: [
                         {
-                            extruder: { temperature: 215 + Math.sin(tick / 3) * 0.6 },
-                            heater_bed: { temperature: 60 + Math.sin(tick / 5) * 0.3 },
+                            extruder: { temperature: status.extruder.temperature + Math.sin(tick / 3) * 0.6 },
+                            heater_bed: { temperature: status.heater_bed.temperature + Math.sin(tick / 5) * 0.3 },
                         },
                         1000 + tick,
                     ],

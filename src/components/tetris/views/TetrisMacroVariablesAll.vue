@@ -76,7 +76,7 @@ export default class TetrisMacroVariablesAll extends Mixins(TetrisMixin) {
     justify-content: space-between;
     gap: 12px;
     padding: 4px 0;
-    font-size: 13px;
+    font-size: var(--t-small);
     border-bottom: 1px solid rgba(243, 235, 221, 0.06);
 }
 

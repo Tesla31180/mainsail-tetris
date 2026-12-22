@@ -243,7 +243,7 @@ export default class TetrisMacroForm extends Mixins(TetrisMixin) {
 
 .tetris-form__key,
 .tetris-form__changed {
-    font-size: 10px;
+    font-size: var(--t-small);
 }
 
 .tetris-form__changed {
@@ -267,7 +267,7 @@ export default class TetrisMacroForm extends Mixins(TetrisMixin) {
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.35);
     color: #ffd27a;
-    font-size: 12px;
+    font-size: var(--t-small);
     word-break: break-all;
 }
 </style>

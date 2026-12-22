@@ -230,7 +230,7 @@ export default class TetrisCleaning extends Mixins(TetrisMixin) {
         const before = this.saved
         this.sendGcode(saveCommand(this.axis, this.values))
         if (before) {
-            this.$root.$emit('tetris-undo', {
+            this.$root.$emit('tetris-say', {
                 text: `Nettoyage ${this.axisName} → par défaut`,
                 undo: saveCommand(this.axis, before),
             })
@@ -280,7 +280,7 @@ export default class TetrisCleaning extends Mixins(TetrisMixin) {
 }
 
 .tetris-clean__sub {
-    font-size: 10px;
+    font-size: var(--t-small);
 }
 
 .tetris-clean__input {
@@ -315,7 +315,7 @@ export default class TetrisCleaning extends Mixins(TetrisMixin) {
     border-radius: 8px;
     background: rgba(0, 0, 0, 0.35);
     color: #ffd27a;
-    font-size: 12px;
+    font-size: var(--t-small);
     word-break: break-all;
     user-select: all;
 }

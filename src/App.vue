@@ -1,8 +1,9 @@
 <template>
     <v-app :style="cssVars" :class="{ 'tetris-skin': isTetrisLayout }">
-        <template v-if="socketIsConnected && guiIsReady">
-            <router-view v-if="isTetrisLayout" />
-            <template v-else>
+        <!-- Tetris stays on screen when the connection is lost: it shows the last figures and tries again -->
+        <router-view v-if="isTetrisLayout && (isReady || wasReady)" />
+        <template v-if="isReady">
+            <template v-if="!isTetrisLayout">
                 <the-sidebar />
                 <the-topbar />
                 <v-main id="content" :style="mainStyle">
@@ -16,7 +17,7 @@
             <the-editor />
             <the-editor-transfer-snackbar />
             <the-timelapse-rendering-snackbar />
-            <the-fullscreen-upload />
+            <the-fullscreen-upload v-if="!isTetrisLayout" />
             <the-upload-snackbar />
             <the-manual-probe-dialog />
             <the-bed-screws-dialog />
@@ -24,7 +25,7 @@
             <the-macro-prompt />
         </template>
         <the-select-printer-dialog v-else-if="instancesDB !== 'moonraker'" />
-        <the-connecting-dialog v-else />
+        <the-connecting-dialog v-else-if="!(isTetrisLayout && wasReady)" />
     </v-app>
 </template>
 
@@ -50,6 +51,7 @@ import TheScrewsTiltAdjustDialog from '@/components/dialogs/TheScrewsTiltAdjustD
 import { setAndLoadLocale } from './plugins/i18n'
 import TheMacroPrompt from '@/components/dialogs/TheMacroPrompt.vue'
 import { AppRoute } from '@/routes'
+import { tetrisBus } from '@/components/tetris/layout'
 
 @Component({
     components: {
@@ -72,7 +74,21 @@ import { AppRoute } from '@/routes'
 export default class App extends Mixins(BaseMixin, ThemeMixin) {
     spoolmanRefreshTimer: number | null = null
 
+    /** connected and loaded once since the page was opened */
+    wasReady = false
+
+    get isReady(): boolean {
+        return this.socketIsConnected && this.guiIsReady
+    }
+
+    @Watch('isReady', { immediate: true })
+    isReadyChanged(ready: boolean): void {
+        if (ready) this.wasReady = true
+    }
+
     get title(): string {
+        if (this.isTetrisLayout && tetrisBus.title) return tetrisBus.title
+
         let title = this.$store.getters['getTitle']
 
         if (this.isPrinterPowerOff) title = this.$t('App.Titles.PrinterOff')

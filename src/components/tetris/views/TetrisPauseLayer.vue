@@ -16,17 +16,14 @@
                     @keyup.enter="pauseAt" />
                 <button class="act act--primary" :disabled="!hasPauseAtLayer || !validLayer" @click="pauseAt">
                     Pause à la couche {{ validLayer ? layer : '…' }}
-                    <span class="mono">LAYER={{ validLayer ? layer : '?' }}</span>
                 </button>
             </div>
             <div class="grid-actions tetris-layer__more">
                 <button class="act" :disabled="!hasPauseNextLayer" @click="pauseNext">
                     Pause à la couche suivante
-                    <span class="mono">NEXT</span>
                 </button>
                 <button class="act" :disabled="!hasPauseAtLayer" @click="cancelPauses">
                     Annuler les pauses prévues
-                    <span class="mono">OFF</span>
                 </button>
             </div>
         </template>

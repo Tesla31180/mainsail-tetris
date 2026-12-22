@@ -2,11 +2,27 @@ import Component from 'vue-class-component'
 import { Mixins } from 'vue-property-decorator'
 import BaseMixin from '@/components/mixins/base'
 import { commandName, humanize, PRINT_GUARD } from '@/components/tetris/helpers'
-import { BufferSources, isPlainObject, PlainObject, ToolName, toolFromServo } from '@/components/tetris/buffer'
+import {
+    BufferSources,
+    isPlainObject,
+    PlainObject,
+    readTool,
+    TetrisTool,
+    ToolName,
+    TOOLS,
+    toolFromServo,
+} from '@/components/tetris/buffer'
+import { tetrisBus, tetrisLayout } from '@/components/tetris/layout'
+import type { FileStateGcodefile } from '@/store/files/types'
+
+const CONFIRM_TIMEOUT = 4000
 
 /** Common logic of the Tetris components: printer access, command existence and the print guard */
 @Component
 export default class TetrisMixin extends Mixins(BaseMixin) {
+    /** action waiting for its second click */
+    confirming: string | null = null
+
     get gcodeCommands(): Record<string, unknown> {
         return (this.$store.state.printer.gcode?.commands ?? {}) as Record<string, unknown>
     }
@@ -35,6 +51,14 @@ export default class TetrisMixin extends Mixins(BaseMixin) {
         const config = settings[key.toLowerCase()]
 
         return isPlainObject(status) ? toolFromServo(status, isPlainObject(config) ? config : {}) : null
+    }
+
+    /** T0 and T1; the material declared in Bobines is used while the buffer does not publish one */
+    get tools(): TetrisTool[] {
+        return TOOLS.map((name) => {
+            const tool = readTool(this.bufferSources, name)
+            return { ...tool, material: tool.material ?? tetrisLayout.layout.materials[name] ?? null }
+        })
     }
 
     /** Temperature sensors that are not heaters (MCU boards, Raspberry Pi, chamber…) */
@@ -79,6 +103,34 @@ export default class TetrisMixin extends Mixins(BaseMixin) {
     /** true when the command is refused because a print is running */
     isGuarded(script: string): boolean {
         return this.printerIsPrinting && PRINT_GUARD.test(commandName(script))
+    }
+
+    /** true on the second click: the first one only asks for it */
+    confirmed(id: string, question = 'Touche encore pour confirmer.'): boolean {
+        if (this.confirming === id) {
+            this.confirming = null
+            return true
+        }
+        this.confirming = id
+        this.say(question)
+        setTimeout(() => {
+            if (this.confirming === id) this.confirming = null
+        }, CONFIRM_TIMEOUT)
+        return false
+    }
+
+    /** a short message at the top of the page, with « Annuler » when the G-code that undoes the action is given */
+    say(text: string, undo?: string): void {
+        this.$root.$emit('tetris-say', { text, undo })
+    }
+
+    openPage(key: string, part?: string): void {
+        this.$root.$emit('tetris-open', key, part)
+    }
+
+    openLaunch(file: FileStateGcodefile): void {
+        tetrisBus.launchFile = file
+        this.openPage('fichiers/lancer')
     }
 
     async sendGcode(script: string): Promise<void> {

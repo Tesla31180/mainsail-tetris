@@ -1,33 +1,43 @@
-/* Tetris: global styles of the Tetris page, all scoped under .tetris */
+/* Tetris: global styles of the Tetris page, all scoped under .tetris (planches 16 and 17) */
 
 .tetris {
     --t-yellow: #ffb01f;
+    --t-core: #ffd27a;
     --t-white: #f3ebdd;
-    --t-muted: #a89b85;
+    --t-muted: #b9aa92;
     --t-soft: #d8cdb9;
     --t-ink: #1a1206;
-    --t-dim: #7d7262;
+    --t-line: rgba(255, 176, 31, 0.35);
+    --t-tint: rgba(255, 176, 31, 0.16);
     --t-font-title: 'Big Shoulders Display', sans-serif;
     --t-font-dot: 'Doto Variable', monospace;
     --t-font-mono: 'JetBrains Mono Variable', monospace;
-    --t-font-text: 'Urbanist Variable', sans-serif;
+    --t-font-text: 'Urbanist Variable', system-ui, sans-serif;
+    /* the stage is scaled to the window: no text ever goes under 14 real pixels */
+    --t-floor: calc(14px / var(--s, 1));
+    --t-small: max(14.5px, var(--t-floor));
+    --t-body: max(16px, var(--t-floor));
 
-    position: relative;
-    min-height: 100vh;
+    position: fixed;
+    inset: 0;
     overflow: hidden;
-    background: linear-gradient(180deg, #060508 0%, #0d0a06 28%, #1e160b 58%, #3f2c12 82%, #7d7262 100%);
+    background: #070503;
     color: var(--t-white);
-    font-family: var(--t-font-text);
-    font-size: 15px;
-    line-height: 1.35;
-    padding: 26px 36px 0;
-    box-sizing: border-box;
+    font: 500 var(--t-body) / 1.4 var(--t-font-text);
 }
 
 .tetris *,
 .tetris *::before,
 .tetris *::after {
     box-sizing: border-box;
+}
+
+.tetris p,
+.tetris h2,
+.tetris h3,
+.tetris dl,
+.tetris dd {
+    margin: 0;
 }
 
 .tetris button {
@@ -38,227 +48,1446 @@
 }
 
 .tetris button:disabled {
-    cursor: not-allowed !important;
-    opacity: 0.38;
+    cursor: not-allowed;
 }
 
 .tetris button:focus-visible,
-.tetris input:focus-visible {
+.tetris a:focus-visible,
+.tetris input:focus-visible,
+.tetris select:focus-visible {
     outline: 2px solid var(--t-yellow);
-    outline-offset: 2px;
+    outline-offset: 3px;
 }
 
-/* touch screens: every target at least 44 px, 8 px apart (planche 11 · F, idée 3) */
-@media (pointer: coarse) {
-    .tetris .act,
-    .tetris .chip,
-    .tetris .field,
-    .tetris .t-row > button {
-        min-height: 44px;
-    }
+/* ── stage ── */
 
-    .tetris .grid-actions,
-    .tetris .t-row {
-        gap: 8px;
-    }
+.tetris__stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
 }
 
-.tetris .mono {
-    font-family: var(--t-font-mono);
-    font-size: 11px;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--t-muted);
+.tetris__stage > canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
 }
 
-.tetris .big {
-    font-family: var(--t-font-title);
-    font-weight: 800;
-    line-height: 0.9;
+.tetris .t-mv {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 50% 0;
+    will-change: transform;
 }
 
-.tetris .dot {
-    font-family: var(--t-font-dot);
-    font-weight: 520;
-    font-variation-settings: 'ROND' 100;
-    line-height: 0.95;
-    letter-spacing: 0.01em;
-}
-
-.tetris .act {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-    min-height: 48px;
-    padding: 0 16px;
-    border: 1px solid rgba(243, 235, 221, 0.07);
-    border-radius: 14px;
-    background: rgba(243, 235, 221, 0.05);
+.tetris .t-name {
+    position: absolute;
+    left: 44px;
+    top: 28px;
+    max-width: 260px;
+    height: 48px;
+    padding: 0 4px;
+    border: none;
+    border-radius: 8px;
+    background: none;
     color: var(--t-white);
-    font: 500 15px var(--t-font-text);
-    cursor: pointer;
-    text-align: left;
-    transition:
-        background 0.25s,
-        border-color 0.25s;
+    font: 800 40px/1 var(--t-font-title);
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
 }
 
-.tetris .act > .mono {
+.tetris .t-name:hover {
+    background: rgba(255, 176, 31, 0.08);
+}
+
+.tetris .t-top {
+    position: absolute;
+    right: 48px;
+    top: 32px;
+    z-index: 3;
+    display: flex;
+    gap: 12px;
+}
+
+.tetris .t-stop {
+    height: 44px;
+    padding: 0 20px;
+    border-radius: 22px;
+    border: 1px solid #ff6a4a;
+    background: #2a0c06;
+    color: #ffb9a6;
+    cursor: pointer;
+}
+
+.tetris .t-stop:hover {
+    background: #5a160b;
+}
+
+.tetris .t-stop--dead,
+.tetris .t-stop--dead:hover {
+    border-color: rgba(243, 235, 221, 0.3);
+    background: #15110b;
+    color: #c9bda8;
+    text-decoration: line-through;
+}
+
+.tetris .t-toast {
+    position: absolute;
+    z-index: 3;
+    left: 24%;
+    right: 26%;
+    top: 32px;
+    min-height: 44px;
+    display: flex;
+    gap: 18px;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    color: var(--t-core);
+    text-align: center;
+    text-shadow:
+        0 0 18px #ffb01f,
+        0 0 4px #070503;
+}
+
+.tetris .t-toast > span {
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
+.tetris .t-toast .act {
     flex: none;
+    pointer-events: auto;
+    text-shadow: none;
+}
+
+.tetris .t-toast--error {
+    color: #ffb9a6;
+    text-shadow: 0 0 18px #ff5e1a;
+}
+
+.tetris .t-percent {
+    width: 300px;
+    text-align: center;
+    pointer-events: none;
+    font-size: 104px;
+    line-height: 1;
+    color: #fff3d6;
+}
+
+.tetris .t-percent__word {
+    display: block;
+    font: 600 0.62em/1.5 var(--t-font-text);
+    white-space: nowrap;
+    /* a long word keeps its middle on the sphere */
+    margin: 0 -100px;
+}
+
+.tetris .t-percent__word--off {
+    color: #d9cdb8;
+}
+
+.tetris .t-percent__word--prep {
+    color: #ffc79a;
+}
+
+.tetris .t-percent__word--err {
+    color: #ffb9a6;
+}
+
+.tetris .t-percent__word--done {
+    color: #d6f5cc;
+}
+
+.tetris .t-unit {
+    font: 600 0.5em/1 var(--t-font-text);
+    letter-spacing: 0;
+    margin-left: 0.1em;
+}
+
+/* flex drops the space of the markup between a figure and its unit */
+.tetris .t-percent .dot,
+.tetris .t-readout__value,
+.tetris .card > .dot,
+.tetris .t-big {
+    display: flex;
+    align-items: baseline;
+}
+
+.tetris .t-percent .dot {
+    justify-content: center;
+}
+
+.tetris .t-rest {
+    width: 300px;
+    text-align: center;
+    pointer-events: none;
+    font-size: max(18px, var(--t-floor));
+    text-shadow: 0 0 6px #070503;
+}
+
+/* a shadow behind the time left, or the dots of the sphere run through its small text */
+.tetris .t-rest:not(.t-rest--slim)::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -14px 40px;
+    background: radial-gradient(closest-side, rgb(12 7 3 / 85%) 45%, rgb(12 7 3 / 0%));
+}
+
+.tetris .t-readout__open {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.tetris .t-readout__value {
+    font-size: 46px;
+    color: var(--t-core);
+}
+
+.tetris .t-readout__sub {
+    display: block;
     white-space: nowrap;
 }
 
+.tetris--offline .t-readout {
+    filter: grayscale(1);
+    opacity: 0.62;
+}
+
+.tetris .t-sub {
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: max(19px, var(--t-floor));
+    color: #cfc3ae;
+    white-space: nowrap;
+    cursor: pointer;
+    animation: t-in 0.5s both;
+}
+
+@keyframes t-in {
+    from {
+        opacity: 0;
+    }
+}
+
+.tetris .t-sub:hover {
+    color: var(--t-core);
+}
+
+.tetris .t-sub[aria-current='page'] {
+    color: var(--t-yellow);
+    font-weight: 600;
+}
+
+.tetris .t-nav {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 30px;
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    pointer-events: none;
+}
+
+.tetris .t-nav button,
+.tetris .t-search {
+    pointer-events: auto;
+    height: 44px;
+    padding: 0 18px;
+    border: none;
+    border-radius: 22px;
+    background: none;
+    font-size: max(17px, var(--t-floor));
+    color: var(--t-soft);
+    cursor: pointer;
+}
+
+.tetris .t-nav button:hover,
+.tetris .t-search:hover {
+    color: var(--t-core);
+}
+
+.tetris .t-nav button[aria-pressed='true'] {
+    background: var(--t-yellow);
+    color: var(--t-ink);
+}
+
+.tetris .t-search {
+    position: absolute;
+    left: 30px;
+    bottom: 30px;
+    font-size: var(--t-body);
+}
+
+/* ── page ── */
+
+.tetris .t-panel {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    outline: none;
+}
+
+.tetris .t-panel__head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    height: 44px;
+    margin-bottom: 14px;
+}
+
+.tetris .t-panel__head h2 {
+    font: 600 26px/1.15 var(--t-font-text);
+    white-space: nowrap;
+}
+
+.tetris .t-panel__keep {
+    margin-left: auto;
+}
+
+.tetris .t-panel__keep + .t-close {
+    margin-left: 0;
+}
+
+.tetris .t-close {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    margin: 0 -14px 0 auto;
+    border: none;
+    background: none;
+    color: var(--t-muted);
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.tetris .t-close:hover {
+    color: var(--t-core);
+}
+
+/* room for the focus rings, which the scroll box would cut */
+.tetris .t-panel__body {
+    min-height: 0;
+    margin: 0 -8px;
+    padding: 4px 8px 26px;
+    /* a long page fades out at the bottom instead of being cut */
+    -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+    mask-image: linear-gradient(#000 calc(100% - 26px), transparent);
+}
+
+.tetris .t-tabs {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.tetris .t-tab {
+    height: 44px;
+    min-width: 44px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 22px;
+    background: none;
+    color: #cfc3ae;
+    cursor: pointer;
+}
+
+.tetris .t-tab:hover:not(:disabled) {
+    color: var(--t-core);
+}
+
+.tetris .t-tab[aria-pressed='true'] {
+    background: var(--t-tint);
+    color: var(--t-core);
+}
+
+.tetris .t-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.tetris .t-col > .act {
+    align-self: flex-start;
+}
+
+.tetris .t-two {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+    gap: 40px;
+}
+
+.tetris .t-two--even {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 48px;
+}
+
+.tetris h3 {
+    font: 600 max(17px, var(--t-floor)) / 1.3 var(--t-font-text);
+    color: var(--t-core);
+}
+
+.tetris .t-line {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 52px;
+}
+
+.tetris .t-line b {
+    display: block;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.tetris .t-line b::first-letter {
+    text-transform: uppercase;
+}
+
+.tetris .t-col > .t-line + .t-line {
+    margin-top: -8px;
+}
+
+.tetris .t-hot {
+    color: var(--t-yellow);
+}
+
+.tetris .t-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.tetris .soft,
+.tetris .note {
+    color: var(--t-muted);
+    font-size: var(--t-small);
+}
+
+.tetris .empty {
+    padding: 14px 0;
+    color: var(--t-muted);
+}
+
+.tetris .t-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 12px;
+    color: var(--t-soft);
+}
+
+.tetris .t-list b {
+    color: var(--t-white);
+    font-weight: 600;
+}
+
+.tetris .t-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tetris .t-steps li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 38px;
+}
+
+.tetris .t-steps li::before {
+    content: '';
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--t-yellow);
+}
+
+.tetris .t-steps li .soft {
+    margin-left: auto;
+}
+
+.tetris .t-steps .t-steps__done {
+    color: var(--t-muted);
+}
+
+.tetris .t-steps .t-steps__now {
+    color: var(--t-core);
+    font-weight: 600;
+}
+
+.tetris .t-steps .t-steps__next::before {
+    background: rgba(255, 176, 31, 0.28);
+}
+
+.tetris .t-results,
+.tetris .t-pieces {
+    display: grid;
+    gap: 2px;
+}
+
+.tetris .t-result {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 18px;
+    width: 100%;
+    min-height: 44px;
+    padding: 9px 14px;
+    border: none;
+    border-radius: 14px;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.tetris .t-result > :first-child {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.tetris .t-result > .soft {
+    flex: none;
+}
+
+.tetris .t-result:hover,
+.tetris .t-result--on {
+    background: rgba(255, 176, 31, 0.12);
+    color: var(--t-core);
+}
+
+.tetris .t-link {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    background: none;
+    font-size: var(--t-small);
+    color: var(--t-muted) !important;
+    text-decoration: underline;
+    text-decoration-color: var(--t-line);
+    text-underline-offset: 6px;
+    cursor: pointer;
+}
+
+.tetris .t-link:hover:not(:disabled) {
+    color: var(--t-core) !important;
+}
+
+.tetris .t-link:disabled {
+    opacity: 0.5;
+}
+
+.tetris .t-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 6px 18px;
+}
+
+.tetris .t-facts dt {
+    color: var(--t-muted);
+}
+
+.tetris .t-facts dd {
+    text-align: right;
+    font-weight: 600;
+}
+
+.tetris .t-launch__image {
+    display: grid;
+    place-items: center;
+    min-height: 300px;
+}
+
+.tetris .t-launch__image img {
+    width: 100%;
+    max-height: 480px;
+    object-fit: contain;
+    filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.6));
+}
+
+.tetris .t-launch__name {
+    font-size: 24px;
+    color: var(--t-white);
+    overflow-wrap: anywhere;
+}
+
+.tetris .t-match {
+    padding: 16px 20px 4px;
+    border: 1px solid var(--t-line);
+    border-radius: 26px;
+    background: rgba(20, 13, 4, 0.4);
+}
+
+.tetris .t-match p {
+    margin-top: 8px;
+}
+
+.tetris .t-match--ok {
+    border-color: #cfe8be;
+}
+
+.tetris .t-match--ok p {
+    color: #cfe8be;
+}
+
+.tetris .t-match--bad {
+    border-color: #ffb59a;
+}
+
+.tetris .t-match--bad p {
+    color: #ffb59a;
+}
+
+.tetris .t-check {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    cursor: pointer;
+}
+
+.tetris .t-check input {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--t-yellow);
+}
+
+.tetris .t-spool + .t-spool {
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 176, 31, 0.14);
+}
+
+.tetris .t-spool__head,
+.tetris .t-spool__mat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.tetris .t-spool__head b {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 20px;
+}
+
+.tetris .t-spool__mat {
+    min-height: 44px;
+    margin-top: 8px;
+}
+
+.tetris .t-spool__mat .field {
+    width: 190px;
+}
+
+.tetris .t-spool__more {
+    gap: 22px;
+}
+
+.tetris .t-spool__swatch {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 1px solid rgba(243, 235, 221, 0.4);
+}
+
+.tetris .t-z {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.tetris .t-z > span:first-child {
+    margin-right: auto;
+}
+
+.tetris .t-z__value {
+    width: 124px;
+    font-size: 30px;
+    text-align: center;
+}
+
+.tetris .t-round {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 176, 31, 0.42);
+    background: none;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.tetris .t-round:hover {
+    background: rgba(255, 176, 31, 0.14);
+}
+
+.tetris .t-relief {
+    width: 100%;
+    height: 440px;
+}
+
+.tetris .t-big {
+    font-size: 64px;
+    color: var(--t-core);
+}
+
+/* ── sliders ── */
+
+.tetris input[type='range'] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 28px;
+    margin: 0;
+    background:
+        linear-gradient(var(--t-yellow), var(--t-yellow)) 0 50% / var(--fill, 0%) 2px no-repeat,
+        linear-gradient(rgba(243, 235, 221, 0.2), rgba(243, 235, 221, 0.2)) 0 50%/100% 2px no-repeat;
+    cursor: pointer;
+}
+
+.tetris input[type='range']:disabled {
+    cursor: not-allowed;
+}
+
+.tetris input[type='range']::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border: none;
+    border-radius: 50%;
+    background: #ffe9b8;
+    box-shadow: 0 0 14px var(--t-yellow);
+}
+
+.tetris input[type='range']::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: none;
+    border-radius: 50%;
+    background: #ffe9b8;
+    box-shadow: 0 0 14px var(--t-yellow);
+}
+
+.tetris input[type='range'].t-ruler {
+    height: 44px;
+    background:
+        repeating-linear-gradient(90deg, rgba(255, 176, 31, 0.55) 0 1px, transparent 1px 5%) 0 50%/100% 12px no-repeat,
+        linear-gradient(#ffe9b8, #ffe9b8) 50% 50%/2px 24px no-repeat;
+}
+
+.tetris .t-range {
+    display: grid;
+    grid-template-columns: 96px 1fr 92px;
+    align-items: center;
+    gap: 14px;
+    min-height: 44px;
+}
+
+.tetris .t-range__out {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 4px;
+}
+
+.tetris .t-range__out input {
+    width: 52px;
+    height: 36px;
+    padding: 0 6px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: none;
+    color: var(--t-white);
+    font: inherit;
+    text-align: right;
+    appearance: textfield;
+}
+
+.tetris .t-range__out input::-webkit-inner-spin-button {
+    display: none;
+}
+
+.tetris .t-range__out input:hover:not(:disabled),
+.tetris .t-range__out input:focus {
+    border-color: var(--t-line);
+}
+
+/* ── buttons and fields, shared by every page ── */
+
+.tetris .act {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 18px;
+    border: 1px solid rgba(255, 176, 31, 0.42);
+    border-radius: 22px;
+    background: rgba(20, 13, 4, 0.55);
+    color: var(--t-white);
+    font: 500 var(--t-body) / 1.25 var(--t-font-text);
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+        background 0.2s,
+        border-color 0.2s;
+}
+
 .tetris .act:hover:not(:disabled) {
-    background: rgba(243, 235, 221, 0.1);
-    border-color: rgba(255, 176, 31, 0.3);
+    border-color: var(--t-yellow);
+    background: rgba(255, 176, 31, 0.14);
 }
 
 .tetris .act--primary {
     background: var(--t-yellow);
-    color: var(--t-ink);
     border-color: var(--t-yellow);
-    font-weight: 600;
-}
-
-.tetris .act--primary .mono {
-    color: #4a3413;
+    color: var(--t-ink);
 }
 
 .tetris .act--primary:hover:not(:disabled) {
     background: #ffc54a;
 }
 
-.tetris .act--confirm {
-    background: rgba(255, 138, 61, 0.16);
+.tetris .act--confirm,
+.tetris .act--confirm:hover:not(:disabled) {
+    background: rgba(255, 138, 61, 0.2);
     border-color: #ff8a3d;
     color: #ffd2b3;
 }
 
-.tetris .act--confirm .mono {
-    color: #ffb27a;
+.tetris .act.act--danger {
+    color: #ffb8a8;
 }
 
-.tetris .step {
-    width: 30px;
-    height: 30px;
-    flex: none;
-    border-radius: 50%;
-    border: 1px solid rgba(243, 235, 221, 0.18);
+.tetris .act:disabled,
+.tetris .t-tab:disabled {
+    border-color: rgba(243, 235, 221, 0.16);
     background: transparent;
-    color: var(--t-white);
-    font: 500 17px var(--t-font-text);
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.tetris .step:hover:not(:disabled) {
-    border-color: var(--t-yellow);
-    color: var(--t-yellow);
+    color: #a89b85;
 }
 
 .tetris .chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 26px;
-    padding: 0 10px;
-    border-radius: 999px;
-    border: 1px solid rgba(243, 235, 221, 0.14);
-    background: transparent;
+    justify-content: center;
+    gap: 8px;
+    min-width: 44px;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid transparent;
+    border-radius: 20px;
+    background: rgba(255, 176, 31, 0.07);
     color: var(--t-soft);
-    font: 500 10px var(--t-font-mono);
-    letter-spacing: 0.1em;
+    font: 500 max(15px, var(--t-floor)) / 1.2 var(--t-font-text);
     cursor: pointer;
-    transition: all 0.25s;
+    transition: all 0.2s;
 }
 
 .tetris .chip:hover:not(:disabled) {
-    border-color: var(--t-yellow);
-    color: var(--t-yellow);
+    color: var(--t-core);
+    border-color: var(--t-line);
 }
 
 .tetris .chip--on {
-    border-color: var(--t-yellow);
-    background: var(--t-yellow);
-    color: var(--t-ink);
+    background: rgba(255, 176, 31, 0.2);
+    color: var(--t-core);
 }
 
-.tetris .chip--on:hover:not(:disabled) {
-    color: var(--t-ink);
+.tetris .chip.chip--danger {
+    color: #ffb8a8;
+    border-color: rgba(255, 138, 112, 0.45);
+}
+
+.tetris .chip:disabled {
+    opacity: 0.45;
+}
+
+.tetris .step {
+    width: 44px;
+    height: 44px;
+    flex: none;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 176, 31, 0.42);
+    background: none;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+/* lines that are not buttons */
+.tetris div.act {
+    padding: 6px 0 6px 14px;
+    border-color: transparent;
+    border-radius: 14px;
+    background: none;
+}
+
+.tetris div.act:hover {
+    background: rgba(255, 176, 31, 0.07);
+}
+
+.tetris div.act .mono {
+    opacity: 1;
+}
+
+/* small captions of the pages: once in capitals, now plain words */
+.tetris .mono {
+    font-size: var(--t-small);
+    color: var(--t-muted);
+}
+
+.tetris .act .mono {
+    color: inherit;
+    opacity: 0.72;
+}
+
+.tetris .big {
+    font: 600 22px/1.2 var(--t-font-text);
+}
+
+.tetris .dot {
+    font-family: var(--t-font-dot);
+    font-weight: 640;
+    font-variation-settings: 'ROND' 100;
+    line-height: 1;
+    letter-spacing: -0.02em;
 }
 
 .tetris .card {
-    padding: 16px;
-    border-radius: 16px;
-    background: rgba(243, 235, 221, 0.05);
-    border: 1px solid rgba(243, 235, 221, 0.07);
+    padding: 4px 0;
+    background: none;
+    border: none;
 }
 
 .tetris .grid-actions {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
 }
 
 .tetris .grid-stats {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 18px 26px;
 }
 
-.tetris .note {
-    font-size: 13px;
-    color: var(--t-muted);
-}
-
-.tetris .empty {
-    padding: 22px 4px;
-    font-size: 14px;
-    color: var(--t-muted);
+/* no weight: a page may give its own width */
+:where(.tetris) .field {
+    width: 100%;
 }
 
 .tetris .field {
-    height: 48px;
+    height: 44px;
     padding: 0 14px;
+    border: 1px solid var(--t-line);
     border-radius: 14px;
-    border: 1px solid rgba(243, 235, 221, 0.12);
-    background: rgba(243, 235, 221, 0.04);
+    background: rgba(20, 13, 4, 0.6);
     color: var(--t-white);
-    font: 500 15px var(--t-font-mono);
-    outline: none;
+    font: 500 var(--t-body) var(--t-font-text);
+    color-scheme: dark;
 }
 
-.tetris .field:focus {
-    border-color: var(--t-yellow);
+.tetris .field::placeholder {
+    color: #a89b85;
 }
 
 .tetris .scroll {
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: rgba(243, 235, 221, 0.2) transparent;
+    scrollbar-color: #6b4a14 transparent;
 }
 
-@keyframes tetris-sheet {
-    from {
-        opacity: 0;
-        transform: translateY(24px) scale(0.97);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+.tetris .tetris-toggle {
+    position: relative;
+    flex: none;
+    width: 46px;
+    height: 26px;
+    border-radius: 999px;
+    border: none;
+    padding: 0;
+    background: rgba(243, 235, 221, 0.14);
+    cursor: pointer;
 }
 
-@keyframes tetris-fade {
-    from {
-        opacity: 0;
-        transform: translateX(8px);
-    }
-    to {
-        opacity: 1;
-        transform: none;
-    }
+.tetris .tetris-toggle::before {
+    /* the finger gets 44 px */
+    content: '';
+    position: absolute;
+    inset: -9px 0;
+}
+
+.tetris .tetris-toggle i {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #d8cdb9;
+    transition: left 0.2s;
+}
+
+.tetris .tetris-toggle--on {
+    background: var(--t-yellow);
+}
+
+.tetris .tetris-toggle--on i {
+    left: 23px;
+    background: var(--t-ink);
+}
+
+.tetris .tbl {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: max(15px, var(--t-floor));
+}
+
+.tetris .tbl th {
+    padding: 8px 10px;
+    text-align: left;
+    font-weight: 500;
+    color: var(--t-muted);
+    white-space: nowrap;
+}
+
+.tetris .tbl td {
+    padding: 8px 10px;
+    vertical-align: middle;
+}
+
+.tetris .tbl tbody tr {
+    cursor: pointer;
+}
+
+.tetris .tbl tbody tr:hover td {
+    background: rgba(255, 176, 31, 0.07);
+}
+
+.tetris .tbl tr.sel td {
+    background: var(--t-tint);
+}
+
+.tetris .tbl td:first-child {
+    border-radius: 12px 0 0 12px;
+}
+
+.tetris .tbl td:last-child {
+    border-radius: 0 12px 12px 0;
+}
+
+.tetris .bar {
+    position: relative;
+    height: 2px;
+    background: rgba(243, 235, 221, 0.2);
+}
+
+.tetris .bar i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: var(--t-yellow);
+}
+
+/* ── editor ── */
+
+.tetris .t-panel--editor .t-panel__head {
+    position: absolute;
+    right: 0;
+    top: 0;
+    z-index: 1;
+    margin: 0;
+}
+
+.tetris .t-panel--editor .t-panel__head h2 {
+    display: none;
+}
+
+.tetris .t-panel--editor .t-panel__body {
+    flex: 1;
+    padding-bottom: 4px;
+    -webkit-mask-image: none;
+    mask-image: none;
+}
+
+.tetris .t-editor__head {
+    padding-right: 48px;
+}
+
+.tetris .t-editor {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    height: 100%;
+}
+
+.tetris .t-editor__head,
+.tetris .t-editor__foot {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    min-height: 44px;
+}
+
+.tetris .t-editor__head b {
+    font-size: 19px;
+}
+
+.tetris .t-editor__changed {
+    color: var(--t-yellow);
+}
+
+.tetris .t-editor__find {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.tetris .t-editor__find .field {
+    width: 230px;
+}
+
+.tetris .t-editor__body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    gap: 26px;
+}
+
+.tetris .t-editor__code {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 22px;
+    background: rgba(8, 5, 2, 0.55);
+}
+
+.tetris .t-editor__code > div,
+.tetris .t-editor__code .cm-editor {
+    height: 100%;
+}
+
+.tetris .t-editor__code .cm-editor,
+.tetris .t-editor__code .cm-gutters {
+    background: transparent;
+    border: none;
+}
+
+.tetris .t-editor__code .cm-scroller {
+    padding: 12px 0;
+    font: 400 max(15px, var(--t-floor)) / 1.65 var(--t-font-mono);
+    font-variant-ligatures: none;
+    scrollbar-width: thin;
+    scrollbar-color: #6b4a14 transparent;
+}
+
+.tetris .t-editor__code .cm-gutterElement {
+    color: #a08a66;
+}
+
+.tetris .t-editor__code .cm-activeLine,
+.tetris .t-editor__code .cm-activeLineGutter {
+    background: rgba(255, 176, 31, 0.09);
+}
+
+.tetris .t-editor__outline {
+    width: 200px;
+    flex: none;
+}
+
+.tetris .t-editor__outline button {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 10px;
+    background: none;
+    font-size: max(15px, var(--t-floor));
+    color: #cfc3ae;
+    text-align: left;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.tetris .t-editor__outline button:hover {
+    color: var(--t-core);
+}
+
+.tetris .t-editor__outline button[aria-current='true'] {
+    color: var(--t-yellow);
+    background: rgba(255, 176, 31, 0.1);
+}
+
+/* ── windows kept on the home page ── */
+
+.tetris .t-window {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 330px;
+    height: 150px;
+}
+
+.tetris .t-window__grip {
+    display: block;
+    width: 280px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--t-core);
+    font-weight: 600;
+    text-align: left;
+    cursor: grab;
+    touch-action: none;
+}
+
+.tetris .t-window .t-close {
+    position: absolute;
+    right: 0;
+    top: -2px;
+}
+
+.tetris .t-window__log {
+    font-size: max(15px, var(--t-floor));
+    line-height: 1.7;
+    color: var(--t-soft);
+}
+
+.tetris .t-window__log div {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tetris .t-window__cam {
+    height: 106px;
+    border-radius: 26px;
+    overflow: hidden;
+}
+
+.tetris .t-window__cam img,
+.tetris .t-window__cam video {
+    width: 100%;
+    height: 106px;
+    object-fit: cover;
+}
+
+.tetris .t-window__chart {
+    width: 330px;
+    height: 100px;
+}
+
+.tetris .t-window__chart path {
+    fill: none;
+    stroke: var(--t-yellow);
+    stroke-width: 2;
+}
+
+.tetris .t-window__chart .t-window__heater_bed {
+    stroke: #ffe9b8;
+    stroke-dasharray: 2 5;
+    stroke-linecap: round;
+}
+
+.tetris .t-window__chart text {
+    fill: #cfc3ae;
+    font: 500 14.5px var(--t-font-text);
+}
+
+/* ── phone: the sphere on top, the figures under it, a page takes the whole screen ── */
+
+.tetris--phone .t-name {
+    left: 14px;
+    top: 18px;
+    max-width: 180px;
+    font-size: 30px;
+}
+
+.tetris--phone .t-top {
+    right: 14px;
+    top: 22px;
+}
+
+.tetris--phone .t-stop {
+    padding: 0 16px;
+    font-size: 15px;
+}
+
+.tetris--phone .t-top .act {
+    display: none;
+}
+
+.tetris--phone .t-toast {
+    left: 14px;
+    right: 14px;
+    top: 74px;
+    z-index: 4;
+}
+
+.tetris--phone .t-readout__value {
+    font-size: 36px;
+}
+
+.tetris--phone .t-readout__sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.tetris--phone.tetris--open .t-readout {
+    visibility: hidden;
+}
+
+.tetris--phone .t-rest--slim {
+    font-size: 15px;
+    width: auto;
+    white-space: nowrap;
+}
+
+.tetris--phone .t-subs {
+    position: absolute;
+    left: 24px;
+    right: 0;
+    top: 80px;
+    display: flex;
+    gap: 26px;
+    padding-right: 24px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.tetris--phone .t-sub {
+    flex: none;
+    font-size: 17px;
+}
+
+.tetris--phone .t-nav {
+    left: 6px;
+    right: 6px;
+    bottom: 12px;
+    gap: 0;
+    justify-content: space-between;
+}
+
+.tetris--phone .t-nav button {
+    height: 48px;
+    padding: 0 9px;
+    border-radius: 24px;
+    font-size: 15px;
+}
+
+.tetris--phone .t-search {
+    left: 50%;
+    bottom: 58px;
+    height: 36px;
+    transform: translateX(-50%);
+    display: none;
+}
+
+.tetris--phone .t-panel__head {
+    height: auto;
+    min-height: 44px;
+    flex-wrap: wrap;
+    gap: 0 10px;
+}
+
+.tetris--phone .t-panel__head h2 {
+    font-size: 23px;
+}
+
+.tetris--phone .t-panel__head .t-tabs {
+    order: 3;
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.tetris--phone .t-tab {
+    flex: none;
+    padding: 0 12px;
+}
+
+.tetris--phone .t-two,
+.tetris--phone .t-two--even {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+}
+
+.tetris--phone .t-launch__image {
+    min-height: 0;
+}
+
+.tetris--phone .t-launch__image img {
+    max-height: 220px;
+}
+
+.tetris--phone .t-relief {
+    height: 260px;
+}
+
+.tetris--phone .t-range {
+    grid-template-columns: 82px 1fr 82px;
+    gap: 10px;
+}
+
+.tetris--phone .t-editor__outline {
+    display: none;
+}
+
+.tetris.tetris--phone .tetris-cam,
+.tetris.tetris--phone .tetris-files,
+.tetris.tetris--phone .tetris-macros,
+.tetris.tetris--phone .tetris-history__body,
+.tetris.tetris--phone .tetris-mesh3d,
+.tetris.tetris--phone .tetris-system--full,
+.tetris.tetris--phone .tetris-tl {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.tetris.tetris--phone .tetris-tl__video {
+    flex-wrap: wrap;
+}
+
+.tetris.tetris--phone .tetris-tl__info {
+    flex-basis: 55%;
+}
+
+.tetris--phone .tetris-mesh3d__caption {
+    display: none;
+}
+
+.tetris--phone .t-result {
+    flex-direction: column;
+    gap: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -269,128 +1498,4 @@
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
     }
-}
-
-.tetris .tetris-toggle {
-    position: relative;
-    flex: none;
-    width: 38px;
-    height: 22px;
-    border-radius: 999px;
-    border: none;
-    padding: 0;
-    background: rgba(243, 235, 221, 0.14);
-    cursor: pointer;
-    transition: background 0.25s;
-}
-
-.tetris .tetris-toggle i {
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: #d8cdb9;
-    transition: left 0.25s;
-}
-
-.tetris .tetris-toggle--on {
-    background: var(--t-yellow);
-}
-
-.tetris .tetris-toggle--on i {
-    left: 19px;
-    background: var(--t-ink);
-}
-
-.tetris .tbl {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 13.5px;
-}
-
-.tetris .tbl th {
-    text-align: left;
-    font: 500 10px var(--t-font-mono);
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--t-muted);
-    padding: 8px 10px;
-    border-bottom: 1px solid rgba(243, 235, 221, 0.1);
-    white-space: nowrap;
-}
-
-.tetris .tbl th button {
-    background: none;
-    border: none;
-    padding: 0;
-    font: inherit;
-    letter-spacing: inherit;
-    text-transform: inherit;
-    color: inherit;
-    cursor: pointer;
-}
-
-.tetris .tbl td {
-    padding: 8px 10px;
-    border-bottom: 1px solid rgba(243, 235, 221, 0.06);
-    vertical-align: middle;
-}
-
-.tetris .tbl tbody tr {
-    cursor: pointer;
-}
-
-.tetris .tbl tbody tr:hover td {
-    background: rgba(243, 235, 221, 0.04);
-}
-
-.tetris .tbl tr.sel td {
-    background: rgba(255, 176, 31, 0.07);
-}
-
-.tetris .bar {
-    position: relative;
-    height: 6px;
-    border-radius: 6px;
-    background: rgba(243, 235, 221, 0.12);
-    overflow: hidden;
-}
-
-.tetris .bar i {
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    border-radius: 6px;
-    background: var(--t-yellow);
-}
-
-.tetris .t-row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
-}
-
-.tetris .act.act--danger {
-    color: #ffb8a8;
-}
-
-.tetris .act.act--small {
-    min-height: 36px;
-    font-size: 13px;
-    padding: 0 12px;
-}
-
-.tetris .chip.chip--danger {
-    color: #ffb8a8;
-    border-color: rgba(255, 138, 112, 0.45);
-}
-
-.tetris .chip:disabled,
-.tetris .act:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
 }

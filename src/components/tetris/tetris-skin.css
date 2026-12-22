@@ -303,3 +303,34 @@
     background: transparent !important;
     box-shadow: none !important;
 }
+
+/* the commands of the viewer wrap instead of overlapping in a page narrower than the window */
+.tetris-skin .tetris-viewer .row.align-top .row {
+    gap: 12px;
+}
+
+.tetris-skin .tetris-viewer .row.align-top .row > .col-12 {
+    flex: 1 1 200px;
+    max-width: none;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.tetris-skin .tetris-viewer .row.align-top .row > .d-flex {
+    flex-wrap: wrap !important;
+    gap: 8px;
+}
+
+/* messages of Mainsail (uploads, errors): the colours of the page */
+body:has(.tetris) .Vue-Toastification__toast {
+    border: 1px solid rgba(255, 176, 31, 0.42);
+    border-radius: 22px;
+    background: #1c1206;
+    color: #f3ebdd;
+    font-family: 'Urbanist Variable', sans-serif;
+}
+
+body:has(.tetris) .Vue-Toastification__toast--error {
+    border-color: #ff6a4a;
+    background: #2a0c06;
+}

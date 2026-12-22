@@ -1,16 +1,16 @@
 <template>
-    <div class="tetris-cam" :class="{ 'tetris-cam--compact': compact }">
+    <div class="tetris-cam">
         <div class="tetris-cam__stage">
             <template v-if="current">
-                <webcam-wrapper :webcam="current" :show-fps="!compact" page="dashboard" class="tetris-cam__stream" />
-                <div v-if="!compact" class="tetris-cam__hud-top">
+                <webcam-wrapper :webcam="current" show-fps page="dashboard" class="tetris-cam__stream" />
+                <div class="tetris-cam__hud-top">
                     <span class="tetris-cam__live" />
                     <span class="mono tetris-cam__hud-text">Direct · {{ current.name }}</span>
                 </div>
                 <div v-if="printerIsPrinting" class="tetris-cam__hud-bottom">
                     <span class="dot tetris-cam__pct">{{ percent }}%</span>
                     <span class="mono tetris-cam__hud-text">{{ layerText }}</span>
-                    <span v-if="!compact" class="mono tetris-cam__hud-text">{{ tempText }}</span>
+                    <span class="mono tetris-cam__hud-text">{{ tempText }}</span>
                 </div>
             </template>
             <div v-else class="empty tetris-cam__none">
@@ -18,7 +18,7 @@
             </div>
         </div>
 
-        <aside v-if="!compact" class="tetris-cam__side">
+        <aside class="tetris-cam__side">
             <div class="mono">Caméras</div>
             <button
                 v-for="cam in webcams"
@@ -36,13 +36,13 @@
                 Réglages des caméras
                 <span class="mono">Mainsail</span>
             </button>
-            <p class="note">Détache cette rubrique (↗) pour garder la caméra dans le fond de l’accueil.</p>
+            <p class="note">« Garder sur l’accueil » la laisse sous les yeux.</p>
         </aside>
     </div>
 </template>
 
 <script lang="ts">
-import { Component, Mixins, Prop } from 'vue-property-decorator'
+import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import WebcamWrapper from '@/components/webcams/WebcamWrapper.vue'
 import { GuiWebcamStateWebcam } from '@/store/gui/webcams/types'
@@ -52,8 +52,6 @@ import { GuiWebcamStateWebcam } from '@/store/gui/webcams/types'
     components: { WebcamWrapper },
 })
 export default class TetrisWebcam extends Mixins(TetrisMixin) {
-    @Prop({ type: Boolean, default: false }) readonly compact!: boolean
-
     selected: string | null = null
 
     get webcams(): GuiWebcamStateWebcam[] {
@@ -89,10 +87,6 @@ export default class TetrisWebcam extends Mixins(TetrisMixin) {
     gap: 18px;
     height: 100%;
     min-height: 0;
-}
-
-.tetris-cam--compact {
-    grid-template-columns: minmax(0, 1fr);
 }
 
 .tetris-cam__stage {

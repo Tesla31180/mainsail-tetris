@@ -205,7 +205,7 @@ export default class TetrisConsole extends Mixins(TetrisMixin) {
 
 .tetris-console__prompt {
     font:
-        500 14px 'JetBrains Mono Variable',
+        500 var(--t-small) 'JetBrains Mono Variable',
         monospace;
     color: #ffb01f;
 }
@@ -223,8 +223,8 @@ export default class TetrisConsole extends Mixins(TetrisMixin) {
 }
 
 .tetris-console__send {
-    width: 28px;
-    height: 28px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     border: none;
     background: #ffb01f;
@@ -252,7 +252,7 @@ export default class TetrisConsole extends Mixins(TetrisMixin) {
 
 .tetris-console__entry {
     font:
-        400 12.5px/1.45 'JetBrains Mono Variable',
+        400 var(--t-small)/1.45 'JetBrains Mono Variable',
         monospace;
     white-space: pre-wrap;
     word-break: break-word;

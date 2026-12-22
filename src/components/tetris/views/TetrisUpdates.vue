@@ -1,14 +1,8 @@
 <template>
     <div class="tetris-updates">
         <section>
-            <div class="mono tetris-updates__title tetris-updates__title--block">
-                Cartes · flash par USB (flash_mcu)
-            </div>
-            <tetris-actions :actions="flashActions" />
-        </section>
-        <section>
             <div class="t-row tetris-updates__head">
-                <span class="mono tetris-updates__title">Logiciels du Pi · gestionnaire de mises à jour</span>
+                <span class="mono tetris-updates__title">Logiciels du Raspberry Pi</span>
                 <button class="chip" :disabled="refreshing || printerIsPrinting" @click="refresh">
                     {{ refreshing ? 'Vérification…' : '⟳ Vérifier' }}
                 </button>
@@ -58,18 +52,13 @@
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
-import TetrisActions from '@/components/tetris/views/TetrisActions.vue'
-import { FLASH_ACTIONS } from '@/components/tetris/rubriques'
 import { ServerUpdateManagerStateSoftware } from '@/store/server/updateManager/types'
 import { hasUpdate } from '@/store/server/updateManager/helpers'
 import { MUTED, ORANGE, YELLOW } from '@/components/tetris/helpers'
 
-/** Machine › Mises à jour: flashing the boards (flash_mcu macros) and the Moonraker update manager */
-@Component({
-    components: { TetrisActions },
-})
+/** Machine › Système › Mises à jour: the Moonraker update manager */
+@Component
 export default class TetrisUpdates extends Mixins(TetrisMixin) {
-    flashActions = FLASH_ACTIONS
     orange = ORANGE
 
     armed: string | null = null
@@ -166,14 +155,14 @@ export default class TetrisUpdates extends Mixins(TetrisMixin) {
 .tetris-updates__version {
     margin-top: 6px;
     font:
-        500 13px 'JetBrains Mono Variable',
+        500 var(--t-small) 'JetBrains Mono Variable',
         monospace;
     word-break: break-all;
 }
 
 .tetris-updates__state {
     margin-top: 4px;
-    font-size: 13px;
+    font-size: var(--t-small);
 }
 
 .tetris-updates__open {

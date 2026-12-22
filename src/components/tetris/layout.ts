@@ -1,114 +1,91 @@
 /**
- * Tetris: the customised layout (hidden and detached sections, chosen sub-menus, favourite macros).
- * Stored on the printer, in the Moonraker database (namespace "tetris", key "layout"), so it is the same on
- * every computer and survives updates of Tetris.
+ * Tetris: what is remembered for the home page (windows kept, favourite macros, spools, sound).
+ * Stored on the printer, in the Moonraker database (namespace "tetris", key "accueil"), so it is the same on
+ * every computer and survives updates. The former key "layout" is left alone: going back to
+ * 2.20.0-tetris.8 or older finds its arrangement untouched.
  */
 import Vue from 'vue'
+import type { FileStateGcodefile } from '@/store/files/types'
+import type { MachineStatus } from '@/components/tetris/status'
+import { isPlainObject, ToolName, TOOLS } from '@/components/tetris/buffer'
 
-/** Sizes of the sections detached in the background, chosen freely with the mouse (px) */
-export const WIDGET_DEFAULT_WIDTH = 360
-export const WIDGET_MIN_WIDTH = 260
-export const WIDGET_MAX_WIDTH = 1200
-export const WIDGET_MIN_HEIGHT = 140
-export const WIDGET_MAX_HEIGHT = 1000
-/** former S / M / L sizes, read from layouts saved before version 2 */
-const LEGACY_WIDTHS: Record<string, number> = { s: 320, m: 400, l: 560 }
-
-export interface TetrisWidgetLayout {
-    /** id of the section (rubrique) */
-    id: string
-    /** id of the sub-menu shown */
-    sub: string
-    /** top-left corner, as a fraction of the page width / height, so it follows window resizes */
-    x: number
-    y: number
-    /** width in px */
-    w: number
-    /** height in px; 0 = as high as its content */
-    h: number
-}
+export type WindowId = 'console' | 'camera' | 'courbes'
+export const WINDOWS: WindowId[] = ['console', 'camera', 'courbes']
 
 export interface TetrisLayout {
-    version: 2
-    hidden: string[]
-    detached: TetrisWidgetLayout[]
-    subs: Record<string, string>
+    /** windows kept on the home page: top-left corner, as fractions of the stage */
+    windows: Partial<Record<WindowId, { x: number; y: number }>>
     favorites: string[]
+    /** material declared for each tool, used while the buffer does not publish it */
+    materials: Partial<Record<ToolName, string>>
+    /** a sound when a print ends or fails */
+    sound: boolean
 }
 
-export const DB_NAMESPACE = 'tetris'
-export const DB_KEY = 'layout'
+const DB_NAMESPACE = 'tetris'
+const DB_KEY = 'accueil'
+const LEGACY_KEY = 'layout'
 const SAVE_DELAY = 800
 
-/** Layout of the validated mock-up (planche 10): the console detached at the bottom left */
 export function defaultLayout(): TetrisLayout {
-    return {
-        version: 2,
-        hidden: [],
-        detached: [{ id: 'console', sub: 'journal', x: 0.02, y: 0.68, w: 400, h: 230 }],
-        subs: {},
-        favorites: ['START_PRINT', 'CLEAN_NOZZLE'],
+    return { windows: {}, favorites: ['START_PRINT', 'CLEAN_NOZZLE'], materials: {}, sound: true }
+}
+
+/** Keeps only valid entries, so an old or hand-edited value never breaks the page */
+export function sanitizeLayout(value: unknown): TetrisLayout {
+    const layout = defaultLayout()
+    if (!isPlainObject(value)) return layout
+
+    const windows = isPlainObject(value.windows) ? value.windows : {}
+    for (const id of WINDOWS) {
+        const at = windows[id]
+        if (!isPlainObject(at)) continue
+        const [x, y] = [Number(at.x), Number(at.y)]
+        if (x >= 0 && x < 1 && y >= 0 && y < 1) layout.windows[id] = { x, y }
     }
-}
-
-function isLayout(value: unknown): value is TetrisLayout {
-    if (typeof value !== 'object' || value === null) return false
-    const layout = value as Partial<TetrisLayout>
-
-    return Array.isArray(layout.hidden) && Array.isArray(layout.detached) && typeof layout.subs === 'object'
-}
-
-/** Keeps only valid entries, so an old or hand-edited layout never breaks the page */
-export function sanitizeLayout(value: unknown, knownIds: string[]): TetrisLayout {
-    if (!isLayout(value)) return defaultLayout()
-
-    const clamp = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(Math.max(n, 0), 0.98) : 0)
-    const between = (n: unknown, lo: number, hi: number) =>
-        typeof n === 'number' && Number.isFinite(n) ? Math.round(Math.min(Math.max(n, lo), hi)) : null
-    const detached = (value.detached as (TetrisWidgetLayout & { size?: string })[])
-        .filter((w) => w && knownIds.includes(w.id))
-        .filter((w, i, all) => all.findIndex((o) => o.id === w.id) === i)
-        .map((w) => ({
-            id: w.id,
-            sub: typeof w.sub === 'string' ? w.sub : '',
-            x: clamp(w.x),
-            y: clamp(w.y),
-            w: between(w.w, WIDGET_MIN_WIDTH, WIDGET_MAX_WIDTH) ?? LEGACY_WIDTHS[w.size ?? ''] ?? WIDGET_DEFAULT_WIDTH,
-            h: w.h ? (between(w.h, WIDGET_MIN_HEIGHT, WIDGET_MAX_HEIGHT) ?? 0) : 0,
-        }))
-
-    return {
-        version: 2,
-        hidden: value.hidden.filter((id) => knownIds.includes(id)),
-        detached,
-        subs: { ...(value.subs ?? {}) },
-        favorites: Array.isArray(value.favorites) ? value.favorites.filter((f) => typeof f === 'string') : [],
+    if (Array.isArray(value.favorites)) {
+        layout.favorites = value.favorites.filter((name): name is string => typeof name === 'string')
     }
+    const materials = isPlainObject(value.materials) ? value.materials : {}
+    for (const tool of TOOLS) {
+        const name = materials[tool]
+        if (typeof name === 'string' && name) layout.materials[tool] = name
+    }
+    if (typeof value.sound === 'boolean') layout.sound = value.sound
+
+    return layout
 }
 
-interface LayoutStore {
-    loaded: boolean
-    layout: TetrisLayout
-}
-
-export const tetrisLayout = Vue.observable<LayoutStore>({ loaded: false, layout: defaultLayout() })
+export const tetrisLayout = Vue.observable<{ layout: TetrisLayout }>({ layout: defaultLayout() })
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null
 
-export async function loadLayout(knownIds: string[]): Promise<void> {
-    try {
-        const result = await Vue.$socket.request('server.database.get_item', { namespace: DB_NAMESPACE, key: DB_KEY })
-        tetrisLayout.layout = sanitizeLayout(result.value, knownIds)
-    } catch {
-        // nothing saved yet (or no database): the default layout stays
-        tetrisLayout.layout = defaultLayout()
-    }
-    tetrisLayout.loaded = true
+async function read(key: string): Promise<unknown> {
+    const result = await Vue.$socket.request('server.database.get_item', { namespace: DB_NAMESPACE, key })
+    return result.value
 }
 
-export function saveLayout(): void {
-    if (saveTimer) clearTimeout(saveTimer)
+export async function loadLayout(): Promise<void> {
+    try {
+        tetrisLayout.layout = sanitizeLayout(await read(DB_KEY))
+        return
+    } catch {
+        // first time with this version: only the favourite macros of the former home page are taken over
+    }
+    try {
+        const former = await read(LEGACY_KEY)
+        tetrisLayout.layout = sanitizeLayout({ favorites: isPlainObject(former) ? former.favorites : undefined })
+    } catch {
+        tetrisLayout.layout = defaultLayout()
+    }
+}
 
+export function updateLayout(change: (layout: TetrisLayout) => void): void {
+    const copy: TetrisLayout = JSON.parse(JSON.stringify(tetrisLayout.layout))
+    change(copy)
+    tetrisLayout.layout = copy
+
+    if (saveTimer) clearTimeout(saveTimer)
     saveTimer = setTimeout(async () => {
         saveTimer = null
         try {
@@ -123,18 +100,26 @@ export function saveLayout(): void {
     }, SAVE_DELAY)
 }
 
-export function updateLayout(change: (layout: TetrisLayout) => void): void {
-    const copy: TetrisLayout = JSON.parse(JSON.stringify(tetrisLayout.layout))
-    change(copy)
-    tetrisLayout.layout = copy
-    saveLayout()
-}
-
 /**
- * Small shared bus: a command picked in Console › Aide goes into the console input,
- * a file sent to the viewer from Fichiers is loaded by Fichiers › Visionneuse.
+ * Small shared bus between pages: a command picked in Console › Aide goes into the console input, a file sent
+ * to the viewer is loaded by Visionneuse, the file to launch is shown by Lancer. The title is the browser tab.
  */
-export const tetrisBus = Vue.observable<{ consoleDraft: string; viewerFile: string }>({
+export const tetrisBus = Vue.observable<{
+    consoleDraft: string
+    viewerFile: string
+    launchFile: FileStateGcodefile | null
+    /** what the machine is doing, computed once by the page */
+    status: MachineStatus | null
+    title: string
+    /** a file is open in the editor, which takes the whole width; and it was changed */
+    editing: boolean
+    unsaved: boolean
+}>({
     consoleDraft: '',
     viewerFile: '',
+    launchFile: null,
+    status: null,
+    title: '',
+    editing: false,
+    unsaved: false,
 })

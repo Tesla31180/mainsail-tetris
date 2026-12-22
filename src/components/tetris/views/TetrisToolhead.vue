@@ -57,13 +57,9 @@
             </div>
         </div>
         <div class="grid-actions tetris-head__actions">
-            <button class="act" :disabled="locked" @click="home('')">
-                Tout à l’origine
-                <span class="mono">G28</span>
-            </button>
+            <button class="act" :disabled="locked" @click="home('')">Tout à l’origine</button>
             <button class="act" :disabled="locked || !hasCommand('M84')" @click="sendGcode('M84')">
                 Libérer les moteurs
-                <span class="mono">M84</span>
             </button>
         </div>
         <p v-if="locked" class="note">{{ lockedText }}</p>
@@ -155,7 +151,7 @@ export default class TetrisToolhead extends Mixins(TetrisMixin) {
     background: rgba(243, 235, 221, 0.05);
     color: #f3ebdd;
     font:
-        600 14px 'Urbanist Variable',
+        600 var(--t-small) 'Urbanist Variable',
         sans-serif;
     cursor: pointer;
     transition: all 0.2s;
@@ -188,7 +184,7 @@ export default class TetrisToolhead extends Mixins(TetrisMixin) {
 }
 
 .tetris-head__homed {
-    font-size: 10px !important;
+    font-size: var(--t-small) !important;
 }
 
 .tetris-head__actions {

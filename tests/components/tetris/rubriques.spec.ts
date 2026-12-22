@@ -1,36 +1,31 @@
 import { describe, expect, it } from 'vitest'
-import { RUBRIQUES } from '@/components/tetris/rubriques'
-import { BLOOMS } from '@/components/tetris/organic'
-import { findSub } from '@/components/tetris/rubriques'
+import { findPage, RUBRIQUES, SEARCH } from '@/components/tetris/rubriques'
+
+const subs = RUBRIQUES.flatMap((rubrique) => rubrique.subs.map((sub) => ({ key: `${rubrique.id}/${sub.id}`, sub })))
 
 describe('rubriques', () => {
     it('shows each screen in one place only', () => {
-        const seen = new Map<string, string>()
-        for (const rubrique of RUBRIQUES) {
-            for (const sub of rubrique.subs) {
-                if (sub.view === 'actions') continue
-                const key = `${sub.view}|${sub.option ?? ''}`
-                expect(seen.get(key), `${rubrique.id}/${sub.id} répète ${seen.get(key)}`).toBeUndefined()
-                seen.set(key, `${rubrique.id}/${sub.id}`)
+        const seen = new Set<string>()
+        for (const { key, sub } of subs) {
+            for (const part of sub.parts) {
+                const screen = `${part.view}|${part.option ?? ''}`
+                expect(seen.has(screen), `${key} répète ${screen}`).toBe(false)
+                seen.add(screen)
             }
         }
     })
 
     it('puts each command button in one place only', () => {
-        const seen = new Map<string, string>()
-        for (const rubrique of RUBRIQUES) {
-            for (const sub of rubrique.subs) {
-                for (const action of sub.actions ?? []) {
-                    expect(seen.get(action.gcode), `${action.gcode} en double`).toBeUndefined()
-                    seen.set(action.gcode, `${rubrique.id}/${sub.id}`)
-                }
-            }
-        }
+        const commands = subs.flatMap(({ sub }) => sub.parts.flatMap((part) => part.actions ?? []))
+        const names = commands.map((action) => action.gcode)
+        expect(new Set(names).size).toBe(names.length)
     })
 
-    it('every petal opens an existing sub-menu', () => {
-        for (const petals of Object.values(BLOOMS)) {
-            for (const petal of petals) expect(findSub(petal.rubrique, petal.sub)).toBeTruthy()
-        }
+    it('finds a page by its key, and nothing for an unknown one', () => {
+        for (const { key, sub } of subs) expect(findPage(key)?.sub).toBe(sub)
+        expect(findPage(SEARCH)?.rubrique).toBeNull()
+        expect(findPage('plateau/inconnu')).toBeNull()
+        expect(findPage('console')).toBeNull()
+        expect(findPage(null)).toBeNull()
     })
 })

@@ -1,7 +1,7 @@
 <template>
-    <div class="tetris-system" :class="{ 'tetris-system--full': !compact }">
+    <div class="tetris-system tetris-system--full">
         <div class="tetris-system__col">
-            <section v-if="!compact">
+            <section>
                 <div class="mono tetris-system__title">Raspberry Pi · {{ hostName }}</div>
                 <div class="tetris-system__stats">
                     <div v-for="stat in hostStats" :key="stat.label" class="card">
@@ -16,7 +16,7 @@
                 </div>
             </section>
 
-            <section v-if="!compact">
+            <section>
                 <div class="mono tetris-system__title">Services</div>
                 <div class="tetris-system__services">
                     <div v-for="service in services" :key="service.name" class="tetris-system__service">
@@ -52,44 +52,10 @@
                     <div v-if="!services.length" class="empty">Liste des services indisponible.</div>
                 </div>
             </section>
-
-            <section v-if="!compact">
-                <div class="mono tetris-system__title">Limites de la tête · jusqu’au prochain redémarrage</div>
-                <div v-for="limit in limits" :key="limit.key" class="tetris-system__limit">
-                    <span>
-                        {{ limit.label }}
-                        <span class="note">config : {{ limit.config }} {{ limit.unit }}</span>
-                    </span>
-                    <span class="t-row">
-                        <button class="chip" :disabled="!klipperReadyForGui" @click="setLimit(limit, -1)">−</button>
-                        <span class="dot tetris-system__limit-value">{{ limit.value }}</span>
-                        <span class="mono">{{ limit.unit }}</span>
-                        <button class="chip" :disabled="!klipperReadyForGui" @click="setLimit(limit, 1)">+</button>
-                    </span>
-                </div>
-            </section>
         </div>
 
         <div class="tetris-system__col">
-            <section v-if="!compact">
-                <div class="t-row tetris-system__title-row">
-                    <span class="mono tetris-system__title">Fins de course</span>
-                    <button class="chip" :disabled="!klipperReadyForGui" @click="queryEndstops">Interroger</button>
-                </div>
-                <div class="tetris-system__endstops">
-                    <div v-for="endstop in endstops" :key="endstop.name" class="card tetris-system__endstop">
-                        <span class="mono">{{ endstop.name }}</span>
-                        <span :style="{ color: endstop.triggered ? orange : yellow }">
-                            {{ endstop.triggered ? 'déclenché' : 'ouvert' }}
-                        </span>
-                    </div>
-                    <div v-if="!endstops.length" class="note tetris-system__wide">
-                        Clique sur « Interroger » pour lire les fins de course.
-                    </div>
-                </div>
-            </section>
-
-            <section v-if="!compact">
+            <section>
                 <div class="mono tetris-system__title">Journaux</div>
                 <div class="t-row">
                     <a
@@ -105,10 +71,6 @@
             </section>
 
             <section>
-                <div class="mono tetris-system__title">Klipper</div>
-                <tetris-actions :actions="klipperActions" :first-primary="false" />
-            </section>
-            <section>
                 <div class="mono tetris-system__title">Raspberry Pi</div>
                 <div class="grid-actions">
                     <button
@@ -118,15 +80,6 @@
                         :disabled="printerIsPrinting"
                         @click="runHost(action.id)">
                         {{ armed === action.id ? 'Confirmer ?' : action.label }}
-                        <span class="mono">{{ armed === action.id ? 'cliquer encore' : action.hint }}</span>
-                    </button>
-                </div>
-            </section>
-            <section>
-                <div class="mono tetris-system__title">Mainsail classique · par sécurité</div>
-                <div class="tetris-system__links">
-                    <button v-for="link in links" :key="link.path" class="chip" @click="$router.push(link.path)">
-                        {{ link.label }}
                     </button>
                 </div>
             </section>
@@ -135,11 +88,8 @@
 </template>
 
 <script lang="ts">
-import { Component, Mixins, Prop } from 'vue-property-decorator'
+import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
-import TetrisActions from '@/components/tetris/views/TetrisActions.vue'
-import { KLIPPER_ACTIONS } from '@/components/tetris/rubriques'
-import { ROUTE_PATHS } from '@/routes/paths'
 import { formatFilesize } from '@/plugins/helpers'
 import { MUTED, ORANGE, YELLOW } from '@/components/tetris/helpers'
 
@@ -151,45 +101,21 @@ const LOGS = ['klippy', 'moonraker', 'crowsnest', 'sonar']
 type HostAction = 'reboot' | 'shutdown'
 type ServiceAction = 'restart' | 'stop' | 'start'
 
-interface Limit {
-    key: string
-    label: string
-    unit: string
-    param: string
-    step: number
-    min: number
-    value: number
-    config: number
-}
-
 /** Fill colour of a usage bar: yellow while comfortable, orange when high */
 function usageColor(percent: number): string {
     return percent >= 85 ? ORANGE : YELLOW
 }
 
-/** Machine › Système: the Pi, services, limits, endstops, logs, restarts and the classic Mainsail pages */
-@Component({
-    components: { TetrisActions },
-})
+/** Machine › Système › Raspberry Pi: its load, its services, the logs, restart or shut down */
+@Component
 export default class TetrisSystem extends Mixins(TetrisMixin) {
-    @Prop({ type: Boolean, default: false }) readonly compact!: boolean
-
-    klipperActions = KLIPPER_ACTIONS
     logs = LOGS
-    orange = ORANGE
-    yellow = YELLOW
     armed: string | null = null
     armTimer: ReturnType<typeof setTimeout> | null = null
 
-    hostActions: { id: HostAction; label: string; hint: string }[] = [
-        { id: 'reboot', label: 'Redémarrer le Pi', hint: 'reboot' },
-        { id: 'shutdown', label: 'Éteindre le Pi', hint: 'shutdown' },
-    ]
-
-    links = [
-        { label: 'Tableau de bord', path: ROUTE_PATHS.dashboard },
-        { label: 'Machine & config', path: ROUTE_PATHS.machine },
-        { label: 'Réglages', path: '/settings' },
+    hostActions: { id: HostAction; label: string }[] = [
+        { id: 'reboot', label: 'Redémarrer le Pi' },
+        { id: 'shutdown', label: 'Éteindre le Pi' },
     ]
 
     get hostName(): string {
@@ -269,65 +195,6 @@ export default class TetrisSystem extends Mixins(TetrisMixin) {
         })
     }
 
-    get limits(): Limit[] {
-        const toolhead = this.$store.state.printer.toolhead ?? {}
-        const config = this.$store.state.printer.configfile?.settings?.printer ?? {}
-
-        const ratio = toolhead.minimum_cruise_ratio
-        const limits: Limit[] = [
-            {
-                key: 'max_velocity',
-                label: 'Vitesse max',
-                unit: 'mm/s',
-                param: 'VELOCITY',
-                step: 10,
-                min: 10,
-                value: Math.round(toolhead.max_velocity ?? 0),
-                config: Math.round(config.max_velocity ?? 0),
-            },
-            {
-                key: 'max_accel',
-                label: 'Accélération max',
-                unit: 'mm/s²',
-                param: 'ACCEL',
-                step: 500,
-                min: 100,
-                value: Math.round(toolhead.max_accel ?? 0),
-                config: Math.round(config.max_accel ?? 0),
-            },
-            {
-                key: 'square_corner_velocity',
-                label: 'Vitesse en angle',
-                unit: 'mm/s',
-                param: 'SQUARE_CORNER_VELOCITY',
-                step: 1,
-                min: 1,
-                value: Math.round((toolhead.square_corner_velocity ?? 0) * 10) / 10,
-                config: Math.round((config.square_corner_velocity ?? 5) * 10) / 10,
-            },
-        ]
-
-        if (typeof ratio === 'number') {
-            limits.push({
-                key: 'minimum_cruise_ratio',
-                label: 'Ratio de croisière',
-                unit: '',
-                param: 'MINIMUM_CRUISE_RATIO',
-                step: 0.05,
-                min: 0,
-                value: Math.round(ratio * 100) / 100,
-                config: Math.round((config.minimum_cruise_ratio ?? 0.5) * 100) / 100,
-            })
-        }
-
-        return limits
-    }
-
-    get endstops(): { name: string; triggered: boolean }[] {
-        const endstops: Record<string, string> = this.$store.state.printer.endstops ?? {}
-        return Object.entries(endstops).map(([name, value]) => ({ name, triggered: value === 'TRIGGERED' }))
-    }
-
     beforeDestroy(): void {
         if (this.armTimer) clearTimeout(this.armTimer)
     }
@@ -357,20 +224,6 @@ export default class TetrisSystem extends Mixins(TetrisMixin) {
             await this.$socket.request(`machine.services.${action}`, { service })
         } catch (e) {
             window.console.error(`[Tetris] machine.services.${action} ${service} failed`, e)
-        }
-    }
-
-    async setLimit(limit: Limit, direction: number): Promise<void> {
-        const raw = limit.value + direction * limit.step
-        const value = Math.max(limit.min, Math.round(raw * 100) / 100)
-        await this.sendGcode(`SET_VELOCITY_LIMIT ${limit.param}=${value}`)
-    }
-
-    async queryEndstops(): Promise<void> {
-        try {
-            await this.$store.dispatch('printer/queryEndstops')
-        } catch (e) {
-            window.console.error('[Tetris] query endstops failed', e)
         }
     }
 
@@ -433,7 +286,7 @@ export default class TetrisSystem extends Mixins(TetrisMixin) {
 }
 
 .tetris-system__stat span {
-    font-size: 14px;
+    font-size: var(--t-small);
 }
 
 .tetris-system__services {
@@ -506,6 +359,6 @@ export default class TetrisSystem extends Mixins(TetrisMixin) {
 
 .tetris-system__links .chip {
     height: 32px;
-    font-size: 11px;
+    font-size: var(--t-small);
 }
 </style>
