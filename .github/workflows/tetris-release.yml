@@ -3,8 +3,8 @@ name: Tetris — publier une version
 run-name: Tetris ${{ github.event.inputs.version && format('v{0}', github.event.inputs.version) || github.ref_name }}
 
 # Deux façons de lancer :
-#  - à la main depuis l'onglet Actions, avec un numéro (ex. 2.20.0-tetris.10) ;
-#  - en poussant une étiquette (tag) du type v2.20.0-tetris.10.
+#  - à la main depuis l'onglet Actions, avec un numéro (ex. 2.20.0-tetris.11) ;
+#  - en poussant une étiquette (tag) du type v2.20.0-tetris.11.
 # GitHub assemble l'interface et publie mainsail-tetris.zip (et une copie mainsail.zip) dans une « Release ».
 # Le Raspberry Pi la récupère ensuite via les mises à jour de Mainsail (Moonraker, type web, section
 # [update_manager mainsail-tetris] : Moonraker cherche l'archive « mainsail-tetris.zip »).
@@ -13,7 +13,7 @@ on:
     inputs:
       version:
         type: string
-        description: Numéro de version (ex. 2.20.0-tetris.10)
+        description: Numéro de version (ex. 2.20.0-tetris.11)
         required: true
   push:
     tags:

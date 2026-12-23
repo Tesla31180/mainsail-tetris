@@ -104,7 +104,7 @@
 </template>
 
 <script lang="ts">
-import { Component, Mixins, Prop, Ref } from 'vue-property-decorator'
+import { Component, Mixins, Prop, Ref, Watch } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
 import { PrinterTempHistoryStateSourceEntry } from '@/store/printer/tempHistory/types'
 import { formatClock, formatNumber, ORANGE, CREAM, YELLOW } from '@/components/tetris/helpers'
@@ -140,6 +140,12 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     hover: number | null = null
     /** Pause: the curve stops scrolling so it can be read */
     frozen: PrinterTempHistoryStateSourceEntry[] | null = null
+
+    /**
+     * Plain copy of the history. The store tracks every reading on its own: used directly, each value drawn
+     * would subscribe to all of them again, and 20 minutes of readings freeze the page several times a second.
+     */
+    entries: readonly PrinterTempHistoryStateSourceEntry[] = []
 
     ranges: { id: RangeId; label: string }[] = [
         { id: '10', label: '10 min' },
@@ -180,6 +186,17 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
         return this.frozen ?? this.$store.state.printer.tempHistory?.source ?? []
     }
 
+    @Watch('source', { immediate: true })
+    onSource(source: PrinterTempHistoryStateSourceEntry[]): void {
+        this.entries = Object.freeze(source.map((entry) => ({ ...entry })))
+    }
+
+    /** readings of the chosen period */
+    get period(): PrinterTempHistoryStateSourceEntry[] {
+        const start = this.startTime
+        return this.entries.filter((entry) => entry.date.getTime() >= start)
+    }
+
     togglePause(): void {
         this.frozen = this.frozen ? null : [...(this.$store.state.printer.tempHistory?.source ?? [])]
     }
@@ -187,7 +204,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     /** Points where a heater drifted from its target after reaching it (> 8 °C for > 10 s) */
     get marks(): { key: string; left: string; top: string; text: string }[] {
         if (!this.points.length) return []
-        const entries = this.source.filter((entry) => entry.date.getTime() >= this.startTime)
+        const entries = this.period
         const first = this.points[0].date.getTime()
         const last = this.points.at(-1)?.date.getTime() ?? first
         const span = Math.max(1, last - first)
@@ -206,7 +223,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     }
 
     get startTime(): number {
-        const last = this.source.at(-1)?.date.getTime() ?? Date.now()
+        const last = this.entries.at(-1)?.date.getTime() ?? Date.now()
         if (this.range !== 'all') return last - Number(this.range) * MINUTE
 
         const duration: number = this.$store.state.printer.print_stats?.total_duration ?? 0
@@ -217,7 +234,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
 
     get points(): ChartPoint[] {
         const keys = this.series.flatMap((serie) => [`${serie.key}-temperature`, serie.targetKey].filter(Boolean))
-        const entries = this.source.filter((entry) => entry.date.getTime() >= this.startTime)
+        const entries = this.period
         const step = Math.max(1, Math.ceil(entries.length / MAX_POINTS))
 
         return entries
@@ -289,7 +306,7 @@ export default class TetrisChart extends Mixins(TetrisMixin) {
     }
 
     get shortNote(): string {
-        const first = this.source[0]?.date.getTime()
+        const first = this.entries[0]?.date.getTime()
         if (!first || this.startTime === 0 || first <= this.startTime) return ''
 
         const minutes = Math.round((Date.now() - first) / MINUTE)
