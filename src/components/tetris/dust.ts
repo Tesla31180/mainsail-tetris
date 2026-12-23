@@ -4,6 +4,7 @@
  * One clock for everything that moves: the canvas drawing and the texts (moved with transforms) follow the same
  * critically damped springs, frame by frame. Nothing is read from the layout while an animation runs.
  */
+import { Glass, Tint } from '@/components/tetris/glass'
 import { clamp, Frame, mix, ReadoutId, StageGeometry, StageLayout, StageSize } from '@/components/tetris/stage'
 
 export type DustMode = 'off' | 'err' | 'prep' | 'print' | 'pause' | 'done' | 'idle'
@@ -28,6 +29,8 @@ export interface DustScene {
     activeSub: number
     /** windows kept on the home page */
     windows: Frame[]
+    /** opacity of the glass in front of the molten matter, 0 to 1 */
+    glass: number
     /** a file is dragged over the page */
     drag: boolean
 }
@@ -66,6 +69,17 @@ const TRAVELLERS = 4
 const SPRING = 9
 const JUMP = 99
 const SLOW_FRAME = 24
+/** seconds before the speed is judged, and between two steps down */
+const SETTLING = 6
+
+/** light of the matter behind the glass */
+const AMBER: Tint = [1, 0.6, 0.17]
+const TINTS: Partial<Record<DustMode, Tint>> = {
+    off: [0.55, 0.5, 0.42],
+    err: [1, 0.27, 0.12],
+    prep: [1, 0.42, 0.12],
+    done: [0.5, 0.95, 0.5],
+}
 
 const SODIUM = [
     'rgba(196,104,18,.34)',
@@ -142,7 +156,11 @@ export class DustStage {
     private time = 20
     private dt = JUMP
     private average = 16
-    private low = false
+    /** what a slow computer gives up: 1 grains, 2 sharpness of the matter, 3 the matter */
+    private savings = 0
+    private judgedAt = 20
+    private glass: Glass | null
+    private tint: Tint = AMBER
     private dirty = true
     private canvasKey = ''
 
@@ -173,6 +191,7 @@ export class DustStage {
 
     constructor(
         private readonly canvas: HTMLCanvasElement,
+        glass: HTMLCanvasElement,
         private readonly root: HTMLElement,
         private readonly panel: HTMLElement,
         private readonly scene: () => DustScene,
@@ -182,6 +201,7 @@ export class DustStage {
         private readonly appear: () => void
     ) {
         this.g = canvas.getContext('2d') as CanvasRenderingContext2D
+        this.glass = new Glass(glass)
         for (let i = 0; i < GRAINS; i++) {
             const v = 1 - (2 * (i + 0.5)) / GRAINS
             const layer = Math.round(((1 - v) / 2) * LAYERS) / LAYERS
@@ -199,6 +219,7 @@ export class DustStage {
 
     destroy(): void {
         this.stopped = true
+        this.glass?.destroy()
         cancelAnimationFrame(this.raf)
         this.reduced.removeEventListener('change', this.start)
         document.removeEventListener('visibilitychange', this.start)
@@ -246,8 +267,19 @@ export class DustStage {
         this.last = now
         this.average = mix(this.average, Math.min(elapsed, 100), 0.03)
         // a computer that cannot follow gets fewer grains and a lighter image, never a jerky one
-        if (!this.low && this.average > SLOW_FRAME && this.time > 26) this.low = true
+        if (this.average > SLOW_FRAME && this.savings < 3 && this.time > this.judgedAt + SETTLING) this.save()
         this.step(Math.min(0.05, elapsed / 1000))
+    }
+
+    private save(): void {
+        this.savings++
+        this.judgedAt = this.time
+        if (!this.glass) return
+        if (this.savings === 2) this.glass.low = true
+        if (this.savings === 3) {
+            this.glass.destroy()
+            this.glass = null
+        }
     }
 
     /** « animations réduites » in the system: the final image at once, nothing moves */
@@ -290,7 +322,7 @@ export class DustStage {
     }
 
     private resize(s: DustScene): void {
-        const density = this.low ? 1 : Math.min(2, window.devicePixelRatio || 1)
+        const density = this.savings ? 1 : Math.min(2, window.devicePixelRatio || 1)
         const k = s.size.scale * density
         const key = `${s.size.width}x${s.size.height}@${k}`
         if (key === this.canvasKey) return
@@ -495,12 +527,44 @@ export class DustStage {
 
     // ── drawing ──
 
+    /** The matter behind the glass, darker where a text passes over it */
+    private drawGlass(s: DustScene): void {
+        if (!this.glass) return
+        const { width, height, scale } = s.size
+        const wanted = TINTS[s.mode] ?? AMBER
+        const k = this.dt >= JUMP ? 1 : 1 - Math.pow(0.08, this.dt)
+        this.tint = this.tint.map((value, i) => mix(value, wanted[i], k)) as Tint
+        const shade = this.moving
+            .filter((item) => !item.sub && item.key !== 'rest')
+            .map((item): Point => [(item.x + item.width / 2) / width, (item.y + 60) / height])
+        shade.push([0.5, (s.geometry.navY + 20) / height])
+        this.glass.draw(
+            {
+                width: width * scale,
+                height: height * scale,
+                time: this.time,
+                tint: this.tint,
+                opacity: s.glass,
+                open: this.open,
+                shade,
+                shadeSize: [150 / width, 110 / height],
+            },
+            this.dt >= JUMP
+        )
+    }
+
     private background(x: number, y: number, radius: number, alpha: number, s: DustScene): void {
         const g = this.g
         const { width, height } = s.size
         g.globalCompositeOperation = 'source-over'
-        g.fillStyle = '#070503'
-        g.fillRect(0, 0, width, height)
+        const glass = this.glass?.visible
+        if (glass) g.clearRect(0, 0, width, height)
+        else {
+            g.fillStyle = '#070503'
+            g.fillRect(0, 0, width, height)
+        }
+        // the matter brings its own light
+        if (glass) alpha *= 0.55
         const q = g.createRadialGradient(x, y, 0, x, y, radius)
         q.addColorStop(0, `rgba(150,78,10,${alpha})`)
         q.addColorStop(0.45, `rgba(84,40,6,${alpha * 0.6})`)
@@ -864,7 +928,7 @@ export class DustStage {
             const grain = this.grains[i]
             const traveller = i % TRAVELLERS === 0
             const small = r < 80
-            if (!traveller && ((small && i % 2) || (r < 40 && i % 8 > 1) || (this.low && i % 4 === 3))) continue
+            if (!traveller && ((small && i % 2) || (r < 40 && i % 8 > 1) || (this.savings && i % 4 === 3))) continue
 
             const X = grain[0] * cr + grain[2] * sr
             const Z = -grain[0] * sr + grain[2] * cr
@@ -962,6 +1026,7 @@ export class DustStage {
 
     private draw(s: DustScene): void {
         const g = this.g
+        this.drawGlass(s)
         this.background(this.x, this.y + 60, Math.min(620, s.size.width), s.mode === 'off' ? 0.1 : 0.34, s)
         g.globalCompositeOperation = 'lighter'
 

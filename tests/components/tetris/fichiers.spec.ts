@@ -56,13 +56,16 @@ describe('layout', () => {
             favorites: ['T0', 3],
             materials: { T0: 'PETG', T9: 'PLA' },
             sound: false,
+            glass: 140,
         })
         expect(layout).toEqual({
             windows: { console: { x: 0.1, y: 0.7 } },
             favorites: ['T0'],
             materials: { T0: 'PETG' },
             sound: false,
+            glass: 75,
         })
+        expect(sanitizeLayout({ glass: 0 }).glass).toBe(0)
         expect(sanitizeLayout(null).sound).toBe(true)
     })
 })

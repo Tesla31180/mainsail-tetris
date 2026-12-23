@@ -255,7 +255,7 @@ export const RUBRIQUES: TetrisRubrique[] = [
             {
                 id: 'systeme',
                 label: 'Système',
-                words: 'mainsail classique dashboard mise a jour flash skr redemarrer firmware journaux log son prevenir services limites fin de course eteindre',
+                words: 'mainsail classique dashboard mise a jour flash skr redemarrer firmware journaux log son prevenir services limites fin de course eteindre verre opacite fond affichage',
                 large: true,
                 parts: [
                     { id: 'essentiel', label: 'Essentiel', view: 'machine-home' },

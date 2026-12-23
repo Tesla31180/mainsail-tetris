@@ -25,6 +25,9 @@
                     Relire
                 </button>
             </div>
+            <h3>Verre du fond</h3>
+            <tetris-range label="Opacité" unit="%" :value="glass" :step="5" @change="setGlass" />
+            <p class="note">Plus haut, la matière du fond s’efface. À 100, elle disparaît.</p>
             <router-link class="t-link" to="/dashboard">Ouvrir Mainsail classique</router-link>
         </div>
         <div class="t-col">
@@ -70,6 +73,7 @@
 <script lang="ts">
 import { Component, Mixins } from 'vue-property-decorator'
 import TetrisMixin from '@/components/mixins/tetris'
+import TetrisRange from '@/components/tetris/TetrisRange.vue'
 import { tetrisLayout, updateLayout } from '@/components/tetris/layout'
 import { KLIPPER_ACTIONS } from '@/components/tetris/rubriques'
 import type { PrinterStateMcu } from '@/store/printer/types'
@@ -81,7 +85,7 @@ interface Board {
 }
 
 /** Machine › Système: what is needed most, the rest is in the other views of the page */
-@Component
+@Component({ components: { TetrisRange } })
 export default class TetrisMachineHome extends Mixins(TetrisMixin) {
     restarts = KLIPPER_ACTIONS
 
@@ -122,6 +126,14 @@ export default class TetrisMachineHome extends Mixins(TetrisMixin) {
 
     get sound(): boolean {
         return tetrisLayout.layout.sound
+    }
+
+    get glass(): number {
+        return tetrisLayout.layout.glass
+    }
+
+    setGlass(value: number): void {
+        updateLayout((layout) => (layout.glass = value))
     }
 
     toggleSound(): void {

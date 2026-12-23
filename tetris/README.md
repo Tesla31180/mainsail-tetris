@@ -100,7 +100,11 @@ Les étapes 1 à 7 décrivent l'interface d'avant (jusqu'à 2.20.0-tetris.8, bra
      n'importe où, éditeur de configuration qui garde une copie dans `sauvegardes/` avant chaque enregistrement ;
    - Machine › Système › Essentiel : lien vers Mainsail classique ;
    - version 2 : arrêter une seule pièce, file « À la suite », filament utilisé.
-8. ✅ Script d'installation (`tetris/install/install_tetris.sh`, Mainsail d'origine gardé sur le port 8080 — ou le
+8. ✅ **La matière derrière le verre (planches 18 et 19, 2.20.0-tetris.10, 23/12/2026)** — des gouttes de matière en
+   fusion se déplacent derrière un verre satiné (flou 50, opacité 75) : `glass.ts` (WebGL, image réduite puis floutée).
+   Opacité réglable dans Machine › Système ; couleur selon l'état ; un ordinateur trop lent perd d'abord des grains,
+   puis de la netteté, puis la matière.
+9. ✅ Script d'installation (`tetris/install/install_tetris.sh`, Mainsail d'origine gardé sur le port 8080 — ou le
    premier libre parmi 8081, 8082, 8888 si la webcam occupe 8080 —, retour arrière avec `--retour`) et PDF
    détaillé pour débutant (13/12/2026).
 

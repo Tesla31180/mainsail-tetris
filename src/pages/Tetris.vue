@@ -11,6 +11,7 @@
         @dragleave="onDragLeave"
         @drop="onDrop">
         <div ref="stage" class="tetris__stage" :style="stageStyle">
+            <canvas ref="glass" aria-hidden="true" />
             <canvas ref="canvas" aria-hidden="true" />
 
             <tetris-name v-show="!(size.phone && page)" />
@@ -211,6 +212,7 @@ interface WindowItem {
 export default class TetrisPage extends Mixins(TetrisMixin) {
     @Ref('root') readonly root!: HTMLElement
     @Ref('stage') readonly stageEl!: HTMLElement
+    @Ref('glass') readonly glass!: HTMLCanvasElement
     @Ref('canvas') readonly canvas!: HTMLCanvasElement
     @Ref('panel') readonly panel!: HTMLElement
 
@@ -464,6 +466,10 @@ export default class TetrisPage extends Mixins(TetrisMixin) {
         return this.openPageInfo.sub.large ? 'large' : 'small'
     }
 
+    get glassOpacity(): number {
+        return tetrisLayout.layout.glass
+    }
+
     get geo(): StageGeometry {
         return geometry(this.layout, this.size, this.subs.length, Object.keys(tetrisLayout.layout.windows).length > 0)
     }
@@ -561,6 +567,7 @@ export default class TetrisPage extends Mixins(TetrisMixin) {
             windows: this.size.phone
                 ? []
                 : this.windows.map((w): Frame => [w.x - 28, w.y - 14, WINDOW_WIDTH + 48, WINDOW_HEIGHT + 28]),
+            glass: this.glassOpacity / 100,
             drag: this.dragging,
         }
     }
@@ -787,6 +794,7 @@ export default class TetrisPage extends Mixins(TetrisMixin) {
     @Watch('size')
     @Watch('word')
     @Watch('windows')
+    @Watch('glassOpacity')
     onStageChanged(): void {
         this.$nextTick(() => {
             this.dust?.refresh()
@@ -798,7 +806,15 @@ export default class TetrisPage extends Mixins(TetrisMixin) {
     }
 
     async mounted(): Promise<void> {
-        this.dust = new DustStage(this.canvas, this.stageEl, this.panel, this.scene, this.swap, this.focusPage)
+        this.dust = new DustStage(
+            this.canvas,
+            this.glass,
+            this.stageEl,
+            this.panel,
+            this.scene,
+            this.swap,
+            this.focusPage
+        )
         this.observer = new ResizeObserver(() => {
             if (this.panel.offsetHeight > 80) this.contentHeight = this.panel.offsetHeight
         })

@@ -20,6 +20,8 @@ export interface TetrisLayout {
     materials: Partial<Record<ToolName, string>>
     /** a sound when a print ends or fails */
     sound: boolean
+    /** opacity of the glass in front of the molten matter, in percent */
+    glass: number
 }
 
 const DB_NAMESPACE = 'tetris'
@@ -28,7 +30,7 @@ const LEGACY_KEY = 'layout'
 const SAVE_DELAY = 800
 
 export function defaultLayout(): TetrisLayout {
-    return { windows: {}, favorites: ['START_PRINT', 'CLEAN_NOZZLE'], materials: {}, sound: true }
+    return { windows: {}, favorites: ['START_PRINT', 'CLEAN_NOZZLE'], materials: {}, sound: true, glass: 75 }
 }
 
 /** Keeps only valid entries, so an old or hand-edited value never breaks the page */
@@ -52,6 +54,7 @@ export function sanitizeLayout(value: unknown): TetrisLayout {
         if (typeof name === 'string' && name) layout.materials[tool] = name
     }
     if (typeof value.sound === 'boolean') layout.sound = value.sound
+    if (typeof value.glass === 'number' && value.glass >= 0 && value.glass <= 100) layout.glass = value.glass
 
     return layout
 }
