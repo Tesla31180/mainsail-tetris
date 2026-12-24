@@ -776,6 +776,8 @@ function rpc(method, params) {
         }
         case 'printer.gcode.script':
             journal.push(params.script)
+            if (params.script === 'SDCARD_RESET_FILE')
+                setStatus({ print_stats: { state: 'standby', filename: '' }, virtual_sdcard: { progress: 0 } })
             return 'ok'
         case 'server.sensors.list':
             return { sensors: {} }

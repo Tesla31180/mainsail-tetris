@@ -106,21 +106,23 @@ export function geometry(layout: StageLayout, size: StageSize, subCount: number,
     const left = 48 + shift * 0.35
 
     if (layout === 'home') {
-        const r = 212 * clamp((H - 90) / 810, 0.6, 1.15)
-        const q = r / 212
+        const q = clamp((H - 90) / 810, 0.6, 1.15)
+        const r = (withWindows ? 225 : 255) * q
         const x = W / 2
-        const low = navY - WINDOW_HEIGHT - 22 - Math.max(r, 100 * q + 118)
-        const y = withWindows ? Math.min(H * 0.445, low) : H * 0.445
-        const wide = 570 + Math.min(shift, 160) * 0.6
+        const low = navY - WINDOW_HEIGHT - 30 - Math.max(r, 100 * q + 118)
+        const y = withWindows ? Math.min(H * 0.465, low) : H * 0.465
+        // near the edges, but on a very wide screen the figures stay within sight of the sphere
+        const edge = Math.max(90, x - 1000)
+        const high = y - r * 0.83
         return {
             sphere: { x, y, r },
-            percent: [x - TEXT_WIDTH / 2, y - 174 * q, q],
-            rest: [x - TEXT_WIDTH / 2, y - 66 * q, 1],
+            percent: [x - TEXT_WIDTH / 2, high, 0.85 * q],
+            rest: [x - TEXT_WIDTH / 2, high + 96 * q, 1],
             readouts: {
-                noz: [x - wide, y - 210 * q, 1],
-                bed: [x - wide, y + 100 * q, 1],
-                fan: [x + wide - 180, y - 210 * q, 1],
-                spd: [x + wide - 180, y + 100 * q, 1],
+                noz: [edge, y - 210 * q, 1],
+                bed: [edge, y + 100 * q, 1],
+                fan: [W - edge - 180, y - 210 * q, 1],
+                spd: [W - edge - 180, y + 100 * q, 1],
             },
             readoutWidth: 180,
             subs: [],

@@ -267,7 +267,9 @@ export class DustStage {
         this.last = now
         this.average = mix(this.average, Math.min(elapsed, 100), 0.03)
         // a computer that cannot follow gets fewer grains and a lighter image, never a jerky one
-        if (this.average > SLOW_FRAME && this.savings < 3 && this.time > this.judgedAt + SETTLING) this.save()
+        // a page may be slow for its own reasons (viewer, camera): only the home page tells if the drawing is
+        if (this.open > 0.01) this.judgedAt = Math.max(this.judgedAt, this.time)
+        else if (this.average > SLOW_FRAME && this.savings < 3 && this.time > this.judgedAt + SETTLING) this.save()
         this.step(Math.min(0.05, elapsed / 1000))
     }
 

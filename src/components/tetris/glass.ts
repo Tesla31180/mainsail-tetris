@@ -4,6 +4,7 @@
  * The matter is drawn small, blurred, then seen through the grain of the glass: a phone or an old graphics card
  * can follow. Without WebGL, or when only the processor could draw it, the page keeps its plain dark background.
  */
+import { DROPS, Matter } from '@/components/tetris/matter'
 import { clamp, mix } from '@/components/tetris/stage'
 
 /** blur chosen on planche 19 */
@@ -41,24 +42,14 @@ export function lightThrough(opacity: number, open: number): number {
     return mix(home, Math.min(home * 0.85, OPEN_LIGHT), open)
 }
 
-/** Place of the matter (centre, then size), in half heights of the page: it always crosses the whole width */
-export function drift(time: number, aspect: number): [number, number, number] {
-    const a = time * 0.066 + 5.1
-    const reach = Math.min(1, aspect / 1.6)
-    return [
-        (1.02 * Math.sin(a) + 0.18 * Math.sin(a * 2.3)) * reach,
-        0.36 * Math.sin(a * 1.61 + 1),
-        (0.86 + 0.26 * Math.sin(a * 0.83 + 2)) * Math.max(0.6, reach),
-    ]
-}
-
 const VERTEX = 'attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}'
 const HEAD = 'precision highp float;varying vec2 v;'
 
-/** the matter: six drops that merge, and one that falls now and then along its thread */
+/** the matter: drops that melt together where they meet, and one that falls now and then along its thread */
 const MATTER = `${HEAD}
-uniform float aspect, t;
-uniform vec3 place, tint;
+uniform float aspect, t, size;
+uniform vec3 tint, drops[${DROPS}];
+uniform vec2 fall;
 float em;
 
 float merge(float a, float b, float k) {
@@ -73,28 +64,31 @@ float thread(vec3 p, vec3 a, vec3 b, float w) {
 
 float map(vec3 p) {
     float d = 9.;
-    for (int i = 0; i < 6; i++) {
-        float f = float(i), a = t * (.16 + .03 * f) + f * 1.9;
-        vec3 c = vec3(sin(a) * .52, cos(a * 1.27 + f) * .5, sin(a * .71 + f * 2.) * .35);
-        d = merge(d, length(p - c) - (.17 + .09 * sin(f * 2.4 + t * .2)), .3);
+    em = 0.;
+    for (int i = 0; i < ${DROPS}; i++) {
+        float f = float(i);
+        vec3 q = p - vec3(drops[i].xy, sin(t * .1 + f * 2.) * .25);
+        d = merge(d, length(q) - drops[i].z * (1. + .12 * sin(f * 2.4 + t * .5)), .34);
+        em += .0045 / (.03 + dot(q, q) * 1.6);
     }
     // the drop swells, falls and shrinks away: it never appears or disappears at once
-    float g = fract(t * .07);
+    float g = fall.y;
     float there = smoothstep(0., .12, g) * (1. - smoothstep(.8, 1., g));
-    vec3 q = vec3(.06 * sin(t * .3), 1.25 - 1.5 * g * g, 0.);
+    vec3 q = vec3(fall.x + .06 * sin(t * .3), 1.25 - 1.5 * g * g, 0.);
     d = merge(d, length((p - q) * vec3(1., .72 - .2 * g, 1.)) - mix(-.25, .09, there), .22);
     d = merge(d, thread(p, vec3(q.x, 1.6, 0.), q, mix(-.12, .012, there)), .1);
-    em = .018 / (.03 + dot(p, p) * 1.2);
     return d * .85 + .008 * sin(p.y * 34. + 3. * sin(p.x * 4. + t * .4));
 }
 
 void main() {
-    vec2 u = (v * 2. - 1.) * vec2(aspect, 1.), w = (u - place.xy) / place.z;
-    float far = dot(w, w);
-    vec3 c = tint * .045 * exp(-far * .9);
-    if (far < 1.9) {
+    vec2 u = (v * 2. - 1.) * vec2(aspect, 1.), w = u / size;
+    vec3 c = tint * .03 * exp(-dot(u, u) * .35);
+    // most of the screen is empty: nothing to look for there
+    float near = fall.y > 0. ? abs(w.x - fall.x) : 9.;
+    for (int i = 0; i < ${DROPS}; i++) near = min(near, length(w - drops[i].xy) - drops[i].z);
+    if (near < .5) {
         vec3 ro = vec3(w * .86, 3.), rd = normalize(vec3(w * .05, -1.)), p = ro;
-        float s = 1.8, glow = 0.;
+        float s = 2.2, glow = 0.;
         bool hit = false;
         for (int i = 0; i < 72; i++) {
             p = ro + rd * s;
@@ -102,7 +96,7 @@ void main() {
             glow += em * .021;
             if (d < .0018) { hit = true; break; }
             s += clamp(d, .004, .2);
-            if (s > 4.3) break;
+            if (s > 3.8) break;
         }
         if (hit) {
             vec2 e = vec2(.003, 0.);
@@ -169,6 +163,8 @@ export class Glass {
     private sizeKey = ''
     private drawnAt = -FRAME
     private light = -1
+    private readonly moves = new Matter()
+    private movedAt = -1
 
     constructor(private readonly canvas: HTMLCanvasElement) {
         canvas.addEventListener('webglcontextlost', this.lost)
@@ -281,16 +277,26 @@ export class Glass {
         }
 
         const [first, second] = this.layers
-        const place = drift(view.time, aspect)
+        // the first image shows the matter already spread, even when the animations are off
+        if (this.movedAt < 0) for (let i = 0; i < 10; i++) this.moves.step(1, aspect)
+        else this.moves.step(Math.max(0, view.time - this.movedAt), aspect)
+        this.movedAt = view.time
+        const near = 0.98 + 0.12 * Math.sin(view.time * 0.055)
+        const size = near * clamp(aspect / 1.2, 0.6, 1)
         gl.viewport(0, 0, w, h)
         pass(this.matter, first.buffer, () => {
             gl.uniform1f(this.matter.at('aspect'), aspect)
             gl.uniform1f(this.matter.at('t'), view.time)
-            gl.uniform3fv(this.matter.at('place'), place)
+            gl.uniform1f(this.matter.at('size'), size)
+            gl.uniform3fv(
+                this.matter.at('drops'),
+                this.moves.drops.flatMap((drop) => [drop.x / size, drop.y / size, drop.radius])
+            )
+            gl.uniform2f(this.matter.at('fall'), this.moves.fall.x / size, this.moves.fall.progress)
             gl.uniform3fv(this.matter.at('tint'), view.tint)
         })
         // the closer to the glass, the sharper
-        const blur = ((BLUR * h) / HEIGHT) * (1.25 - (0.5 * (place[2] - 0.6)) / 0.52)
+        const blur = ((BLUR * h) / HEIGHT) * (1.25 - (0.5 * (near - 0.6)) / 0.52)
         for (const wide of [1, 1.8]) {
             gl.bindTexture(gl.TEXTURE_2D, first.texture)
             pass(this.soften, second.buffer, () => gl.uniform2f(this.soften.at('d'), (blur * wide) / w, 0))

@@ -84,6 +84,15 @@
     will-change: transform;
 }
 
+/* the texts of the scene, home or not, are 15 % smaller than those of the pages */
+.tetris:not(.tetris--phone) .t-readout,
+.tetris:not(.tetris--phone) .t-stop {
+    --t-body: max(13.6px, var(--t-floor));
+    --t-small: max(12.4px, var(--t-floor));
+
+    font-size: var(--t-body);
+}
+
 .tetris .t-name {
     position: absolute;
     left: 44px;
@@ -95,7 +104,7 @@
     border-radius: 8px;
     background: none;
     color: var(--t-white);
-    font: 800 40px/1 var(--t-font-title);
+    font: 800 34px/1 var(--t-font-title);
     letter-spacing: 0.02em;
     text-transform: uppercase;
 }
@@ -228,7 +237,7 @@
     width: 300px;
     text-align: center;
     pointer-events: none;
-    font-size: max(18px, var(--t-floor));
+    font-size: max(15.5px, var(--t-floor));
     text-shadow: 0 0 6px #070503;
 }
 
@@ -239,6 +248,14 @@
     z-index: -1;
     inset: -14px 40px;
     background: radial-gradient(closest-side, rgb(12 7 3 / 85%) 45%, rgb(12 7 3 / 0%));
+}
+
+/* takes the green away: the printer forgets the finished print */
+.tetris .t-rest .t-removed {
+    margin-top: 14px;
+    border-color: #8fce86;
+    color: #d6f5cc;
+    pointer-events: auto;
 }
 
 .tetris .t-readout__open {
@@ -252,7 +269,7 @@
 }
 
 .tetris .t-readout__value {
-    font-size: 46px;
+    font-size: 39px;
     color: var(--t-core);
 }
 
@@ -312,7 +329,7 @@
     border: none;
     border-radius: 22px;
     background: none;
-    font-size: max(17px, var(--t-floor));
+    font-size: max(14.5px, var(--t-floor));
     color: var(--t-soft);
     cursor: pointer;
 }

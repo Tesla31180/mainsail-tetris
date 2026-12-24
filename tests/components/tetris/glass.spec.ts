@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { drift, lightThrough } from '@/components/tetris/glass'
+import { lightThrough } from '@/components/tetris/glass'
+import { Matter } from '@/components/tetris/matter'
 
 describe('glass', () => {
     it('lets less light through when it is more opaque, and none at 100 %', () => {
@@ -14,13 +15,33 @@ describe('glass', () => {
         expect(lightThrough(0, 1)).toBeLessThanOrEqual(0.5)
     })
 
-    it('keeps the centre of the matter on the page, on a computer as on a phone', () => {
-        for (const aspect of [1366 / 657, 1.6, 390 / 844]) {
-            for (let time = 0; time < 2000; time += 7) {
-                const [x, y] = drift(time, aspect)
-                expect(Math.abs(x)).toBeLessThan(aspect)
-                expect(Math.abs(y)).toBeLessThan(1)
+    it('splits in one to four pieces, in any order, and visits the whole screen without leaving it', () => {
+        for (const aspect of [1920 / 953, 390 / 844]) {
+            const matter = new Matter()
+            const counts = new Set<number>()
+            let left = 0
+            let right = 0
+            let high = 0
+            for (let i = 0; i < 30 * 60 * 30; i++) {
+                matter.step(1 / 30, aspect)
+                counts.add(matter.pieces.length)
+                for (const drop of matter.drops) {
+                    high = Math.max(high, Math.abs(drop.y))
+                    left = Math.min(left, drop.x)
+                    right = Math.max(right, drop.x)
+                }
             }
+            expect(Math.max(-left, right)).toBeLessThan(aspect * 0.9 + 0.7)
+            expect(high).toBeLessThan(1.5)
+            expect([...counts].sort()).toEqual([1, 2, 3, 4])
+            expect(left).toBeLessThan(-aspect * 0.8)
+            expect(right).toBeGreaterThan(aspect * 0.8)
         }
+    })
+
+    it('is never twice the same', () => {
+        const [a, b] = [new Matter(), new Matter()]
+        for (let i = 0; i < 300; i++) [a, b].forEach((matter) => matter.step(0.1, 2))
+        expect(a.drops.map((d) => d.x)).not.toEqual(b.drops.map((d) => d.x))
     })
 })

@@ -33,6 +33,9 @@
             <div data-mv="rest" class="t-mv t-rest" :class="{ 't-rest--slim': layout !== 'home' }">
                 <div>{{ rest }}</div>
                 <div v-if="layout === 'home' || (layout === 'small' && !size.phone)" class="soft">{{ note }}</div>
+                <button v-if="finished && layout === 'home'" class="act act--small t-removed" @click="removed">
+                    Pièce retirée
+                </button>
             </div>
 
             <tetris-readout
@@ -464,6 +467,15 @@ export default class TetrisPage extends Mixins(TetrisMixin) {
         if (!this.openPageInfo) return 'home'
         if (this.editing) return 'editor'
         return this.openPageInfo.sub.large ? 'large' : 'small'
+    }
+
+    /** really over: before that END_PRINT still runs, and Klipper would refuse to forget the file */
+    get finished(): boolean {
+        return this.online && this.status.mode === 'done' && !this.printerIsPrinting
+    }
+
+    removed(): void {
+        this.$store.dispatch('printer/sendGcode', 'SDCARD_RESET_FILE')
     }
 
     get glassOpacity(): number {
