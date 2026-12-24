@@ -149,7 +149,7 @@ const status = {
         state: SCENARIO === 'paused' ? 'paused' : printing ? 'printing' : SCENARIO === 'idle' ? 'complete' : 'standby',
         filename: FILE,
         print_duration: preparing ? 0 : 5580,
-        total_duration: preparing ? 420 : 5760,
+        total_duration: preparing ? 700 : 5760,
         filament_used: preparing ? 0 : 31000,
         info: { current_layer: preparing ? 0 : 308, total_layer: 833 },
         message: '',
@@ -284,12 +284,26 @@ function tempSeries() {
     const series = (fn) => Array.from({ length: n }, (_, i) => Math.round(fn(i) * 10) / 10)
     return {
         extruder: {
-            temperatures: series((i) => (printing ? (i < 300 ? 24 + i * 0.6 : 215 + Math.sin(i / 3) * 0.6) : 31)),
+            temperatures: series((i) =>
+                preparing
+                    ? Math.min(140, 24 + Math.max(0, i - (n - status.print_stats.total_duration)) * 2)
+                    : printing
+                      ? i < 300
+                          ? 24 + i * 0.6
+                          : 215 + Math.sin(i / 3) * 0.6
+                      : 31
+            ),
             targets: series((i) => (printing ? (i < 200 ? 0 : 215) : 0)),
             powers: series(() => 0.4),
         },
         heater_bed: {
-            temperatures: series((i) => (printing ? Math.min(60 + Math.sin(i / 5) * 0.3, 22 + i * 0.2) : 38)),
+            temperatures: series((i) =>
+                preparing
+                    ? Math.min(60, 22 + Math.max(0, i - (n - status.print_stats.total_duration)) * 0.085)
+                    : printing
+                      ? Math.min(60 + Math.sin(i / 5) * 0.3, 22 + i * 0.2)
+                      : 38
+            ),
             targets: series(() => (printing ? 60 : 0)),
             powers: series(() => 0.3),
         },
@@ -314,7 +328,7 @@ if (preparing)
     gcodeStore.push({
         message: '// Soak plateau : 12 min (plateau a 22 C au lancement)',
         type: 'response',
-        time: now - 250,
+        time: Date.now() / 1000 - status.print_stats.total_duration,
     })
 
 const tetrisDb = {}
@@ -332,6 +346,10 @@ const timelapseSettings = {
     duplicatelastframe: 5,
     blockedsettings: [],
 }
+
+// l'horloge de l'impression avance, comme dans Klipper
+if (preparing)
+    setInterval(() => (status.print_stats.total_duration = Math.round(status.print_stats.total_duration) + 1), 1000)
 
 // fichiers de config en mémoire : lus, copiés et enregistrés pendant l'essai
 const configFiles = {
@@ -375,16 +393,65 @@ function setStatus(change) {
     broadcast('notify_status_update', [change, Date.now() / 1000])
 }
 
+const configDirs = new Set(['macros', 'macros/essais'])
+for (const name of [
+    'moonraker.conf',
+    'mainsail.cfg',
+    'KlipperScreen.conf',
+    'logo.png',
+    'printer-20261213_101500.cfg',
+    'printer-20261218_164254.cfg',
+    'macros/impression.cfg',
+    'macros/outils.cfg',
+    'macros/entretien.cfg',
+    'macros/essais/filament_tracker.cfg',
+])
+    configFiles[name] ??= `# ${name}\n[gcode_macro EXEMPLE]\ngcode:\n    G28\n`
+const strip = (name) => name.replace(/^config\//, '')
+
+function changed(action, name, source) {
+    const item = (n) => ({ root: 'config', path: n, modified: Date.now() / 1000, size: 100, permissions: 'rw' })
+    broadcast('notify_filelist_changed', [
+        { action, item: item(name), ...(source ? { source_item: item(source) } : {}) },
+    ])
+}
+
 function rpc(method, params) {
     switch (method) {
         case 'server.files.post_directory':
+            if (configDirs.has(strip(params.path))) throw { code: 400, message: 'Directory exists' }
+            configDirs.add(strip(params.path))
+            changed('create_dir', strip(params.path))
             return { item: { path: params.path, root: 'config' }, action: 'create_dir' }
-        case 'server.files.copy': {
-            const strip = (name) => name.replace(/^config\//, '')
-            if (!(strip(params.source) in configFiles)) throw { code: 404, message: 'File does not exist' }
-            configFiles[strip(params.dest)] = configFiles[strip(params.source)]
+        case 'server.files.copy':
+        case 'server.files.move': {
+            const [source, dest] = [strip(params.source), strip(params.dest)]
+            const isDir = configDirs.has(source)
+            if (!isDir && !(source in configFiles)) throw { code: 404, message: 'File does not exist' }
+            const moved = Object.keys(configFiles).filter((n) => n === source || n.startsWith(`${source}/`))
+            for (const name of moved) {
+                configFiles[dest + name.slice(source.length)] = configFiles[name]
+                if (method === 'server.files.move') delete configFiles[name]
+            }
+            if (isDir) configDirs.delete(source) && configDirs.add(dest)
+            if (method === 'server.files.copy') changed('create_file', dest)
+            else changed(isDir ? 'move_dir' : 'move_file', dest, source)
             return { item: { path: params.dest, root: 'config' }, action: 'create_file' }
         }
+        case 'server.files.delete_file':
+            delete configFiles[strip(params.path)]
+            changed('delete_file', strip(params.path))
+            return {}
+        case 'server.files.delete_directory': {
+            const dir = strip(params.path)
+            configDirs.delete(dir)
+            for (const name of Object.keys(configFiles)) if (name.startsWith(`${dir}/`)) delete configFiles[name]
+            changed('delete_dir', dir)
+            return {}
+        }
+        case 'server.files.zip':
+            journal.push(`zip ${params.items.join(' ')}`)
+            return { destination: { root: 'config', path: strip(params.dest) }, action: 'zip_files' }
         case 'printer.print.start':
             journal.push(`print.start ${params.filename}`)
             setStatus({
@@ -504,18 +571,19 @@ function rpc(method, params) {
                     disk_usage: { total: 1e10, used: 1e9, free: 9e9 },
                     root_info: { name: 'gcodes', permissions: 'rw' },
                 }
-            if (p === 'config')
+            if (p === 'config' || configDirs.has(strip(p))) {
+                const inside = p === 'config' ? '' : `${strip(p)}/`
+                const here = (name) => name.startsWith(inside) && !name.slice(inside.length).includes('/')
+                const info = { modified: now - 3600, size: 5000, permissions: 'rw' }
                 return {
-                    dirs: [{ dirname: 'macros', modified: now, size: 4096, permissions: 'rw' }],
-                    files: ['printer.cfg', 'moonraker.conf', 'mainsail.cfg'].map((f) => ({
-                        filename: f,
-                        modified: now - 3600,
-                        size: 5000,
-                        permissions: 'rw',
-                    })),
+                    dirs: [...configDirs].filter(here).map((n) => ({ dirname: n.slice(inside.length), ...info })),
+                    files: Object.keys(configFiles)
+                        .filter(here)
+                        .map((n) => ({ filename: n.slice(inside.length), ...info })),
                     disk_usage: { total: 1e10, used: 1e9, free: 9e9 },
                     root_info: { name: 'config', permissions: 'rw' },
                 }
+            }
             if (p === 'timelapse')
                 return {
                     dirs: [],
@@ -526,18 +594,6 @@ function rpc(method, params) {
                     ].map((f) => ({ ...f, permissions: 'rw' })),
                     disk_usage: { total: 1e10, used: 1e9, free: 9e9 },
                     root_info: { name: 'timelapse', permissions: 'rw' },
-                }
-            if (p === 'config/macros')
-                return {
-                    dirs: [],
-                    files: ['impression.cfg', 'outils.cfg', 'entretien.cfg', 'filament_tracker.cfg'].map((f) => ({
-                        filename: f,
-                        modified: now - 7200,
-                        size: 3000,
-                        permissions: 'rw',
-                    })),
-                    disk_usage: { total: 1e10, used: 1e9, free: 9e9 },
-                    root_info: { name: 'config', permissions: 'rw' },
                 }
             throw { code: 404, message: 'not found' }
         }
@@ -914,6 +970,7 @@ wss.on('connection', (ws) => {
                     method: 'notify_status_update',
                     params: [
                         {
+                            print_stats: { total_duration: status.print_stats.total_duration },
                             extruder: { temperature: status.extruder.temperature + Math.sin(tick / 3) * 0.6 },
                             heater_bed: { temperature: status.heater_bed.temperature + Math.sin(tick / 5) * 0.3 },
                         },

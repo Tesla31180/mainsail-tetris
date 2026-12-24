@@ -107,6 +107,10 @@ Les étapes 1 à 7 décrivent l'interface d'avant (jusqu'à 2.20.0-tetris.8, bra
 9. ✅ **Tout l'écran (planches 20 et 21, 2.20.0-tetris.12, 24/12/2026)** — `matter.ts` : la matière se sépare en 1 à 4
    morceaux, voyage et fusionne au hasard, sur tout l'écran ; accueil plus étalé, textes de la scène réduits de 15 %
    (jamais sous 14 px) ; « Pièce retirée » efface l'impression finie (`SDCARD_RESET_FILE`) et rend la couleur sodium.
+10. ✅ **Préparation et Configuration (2.20.0-tetris.13, 24/12/2026)** — l'attente du plateau est comptée à partir du
+    moment où plateau puis buse tiennent leur consigne (`settledAt` dans `status.ts`), plus à partir du message « Soak » :
+    Klipper évalue toute la macro avant de l'exécuter, ce message part donc au lancement. Fichiers › Configuration montre
+    les vrais dossiers et permet d'exporter, dupliquer, renommer, déplacer et supprimer (copie dans `sauvegardes` avant).
 10. ✅ Script d'installation (`tetris/install/install_tetris.sh`, Mainsail d'origine gardé sur le port 8080 — ou le
     premier libre parmi 8081, 8082, 8888 si la webcam occupe 8080 —, retour arrière avec `--retour`) et PDF
     détaillé pour débutant (13/12/2026).

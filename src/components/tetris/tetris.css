@@ -593,6 +593,46 @@
     color: var(--t-core);
 }
 
+/* a file or a folder, with its own actions */
+.tetris .t-file {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 8px;
+}
+
+.tetris .t-file__more {
+    grid-column: 1 / -1;
+    padding: 4px 14px 10px;
+}
+
+.tetris .t-path {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.tetris .t-path button {
+    min-height: 44px;
+    padding: 0 4px;
+    border: none;
+    background: none;
+    color: var(--t-muted);
+    cursor: pointer;
+}
+
+.tetris .t-path button + button::before {
+    content: '/';
+    content: '/' / '';
+    margin-right: 8px;
+    color: var(--t-muted);
+}
+
+.tetris .t-path button[aria-current] {
+    font-weight: 600;
+    color: var(--t-core);
+}
+
 .tetris .t-link {
     align-self: flex-start;
     display: inline-flex;

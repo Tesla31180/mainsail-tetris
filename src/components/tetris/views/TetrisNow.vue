@@ -45,8 +45,8 @@
                     <span class="soft">{{ step.detail }}</span>
                 </li>
             </ol>
-            <p v-if="status.deaf > 0" class="note">
-                Pendant l’attente, Klipper n’écoute aucun autre ordre. Pour tout arrêter maintenant, il n’y a que
+            <p v-if="status.deaf" class="note">
+                Pendant la préparation, Klipper n’écoute aucun autre ordre. Pour tout arrêter maintenant, il n’y a que
                 l’arrêt d’urgence.
             </p>
             <div class="t-row">
@@ -105,18 +105,20 @@ export default class TetrisNow extends Mixins(TetrisMixin) {
     }
 
     get prepText(): string {
-        const { deaf, soakMinutes } = this.status
-        if (deaf > 0)
-            return `Ta macro attend ${formatNumber(soakMinutes)} minutes que le plateau arrête de bouger, pour une première couche régulière.`
+        const { waiting, soakMinutes } = this.status
+        if (waiting > 0)
+            return `Le plateau est à température. Ta macro attend ${formatNumber(soakMinutes)} minutes que le plateau arrête de bouger, pour une première couche régulière.`
         return this.status.steps[0]?.state === 'now'
-            ? 'La machine chauffe, puis le plateau se stabilisera.'
+            ? soakMinutes > 0
+                ? `La machine chauffe d’abord. Une fois à température, ta macro attendra ${formatNumber(soakMinutes)} minutes que le plateau arrête de bouger.`
+                : 'La machine chauffe avant la première couche.'
             : 'On y est presque.'
     }
 
     get cancelText(): string {
-        if (this.cancelling) return 'S’annulera après l’attente'
+        if (this.cancelling) return 'S’annulera après la préparation'
         if (this.confirming === 'cancel') return 'Confirmer'
-        return this.status.deaf > 0 ? 'Annuler après l’attente' : 'Annuler l’impression'
+        return this.status.deaf ? 'Annuler après la préparation' : 'Annuler l’impression'
     }
 
     get fileText(): string {
@@ -190,7 +192,7 @@ export default class TetrisNow extends Mixins(TetrisMixin) {
         if (!this.confirmed('cancel', 'L’impression sera perdue. Touche encore pour confirmer.')) return
 
         // during the wait of START_PRINT the answer only comes once Klipper listens again
-        this.cancelling = this.status.deaf > 0
+        this.cancelling = this.status.deaf
         try {
             await this.sendGcode('CANCEL_PRINT')
         } finally {

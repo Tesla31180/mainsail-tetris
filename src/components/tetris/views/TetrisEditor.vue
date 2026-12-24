@@ -70,7 +70,7 @@ import TetrisMixin from '@/components/mixins/tetris'
 import CodemirrorAsync from '@/components/inputs/CodemirrorAsync'
 import type Codemirror from '@/components/inputs/Codemirror.vue'
 import { escapePath, windowBeforeUnloadFunction } from '@/plugins/helpers'
-import { BACKUP_DIR, backupPath, findLines, outline, OutlineItem } from '@/components/tetris/editor'
+import { BACKUP_DIR, findLines, keepCopy, outline, OutlineItem } from '@/components/tetris/editor'
 import { tetrisBus } from '@/components/tetris/layout'
 
 /** Fichiers › Configuration: one file, in the page itself. A copy is kept before each save */
@@ -207,7 +207,7 @@ export default class TetrisEditor extends Mixins(TetrisMixin) {
                     'Ce fichier a changé sur l’imprimante depuis que tu l’as ouvert. Touche encore pour le remplacer.'
                 if (current !== this.saved && !this.confirmed('overwrite', question)) return false
 
-                await this.backup()
+                await keepCopy(this.path)
                 await this.upload(text)
                 this.saved = text
             }
@@ -225,18 +225,6 @@ export default class TetrisEditor extends Mixins(TetrisMixin) {
         } finally {
             this.busy = false
         }
-    }
-
-    /** shortcut: copies are never cleaned up, add it if « sauvegardes » grows too much */
-    async backup(): Promise<void> {
-        // refused when the folder already exists: the copy below tells if something is really wrong
-        await this.$socket
-            .request('server.files.post_directory', { path: `config/${BACKUP_DIR}` })
-            .catch(() => undefined)
-        await this.$socket.request('server.files.copy', {
-            source: `config/${this.path}`,
-            dest: `config/${backupPath(this.path, new Date())}`,
-        })
     }
 
     async upload(text: string): Promise<void> {

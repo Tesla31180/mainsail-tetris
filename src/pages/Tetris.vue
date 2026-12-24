@@ -162,7 +162,9 @@ import {
     WINDOW_WIDTH,
     windowFits,
 } from '@/components/tetris/stage'
-import { BED_COLD, MachineStatus, readStatus, StatusInput } from '@/components/tetris/status'
+import { soakMinutes } from '@/components/tetris/launch'
+import { BED_COLD, MachineStatus, readStatus, settledAt, StatusInput } from '@/components/tetris/status'
+import { PrinterTempHistoryStateSourceEntry } from '@/store/printer/tempHistory/types'
 import { getUploadLoadingName, isGcodeFile } from '@/store/files/helpers'
 import type { ServerStateEvent } from '@/store/server/types'
 import '@fontsource-variable/doto/full'
@@ -179,7 +181,7 @@ const CLOCK = 1000
 const NOTES = [523.25, 783.99]
 
 interface Readings {
-    status: Omit<StatusInput, 'connected' | 'lostFor' | 'events' | 'now'>
+    status: Omit<StatusInput, 'connected' | 'lostFor' | 'events' | 'settledAt' | 'soakGuess' | 'now'>
     fan: number
     speed: number
     velocity: number
@@ -238,6 +240,9 @@ export default class TetrisPage extends Mixins(TetrisMixin) {
     // not reactive: created in mounted
     dust!: DustStage
     observer!: ResizeObserver
+    /** end of the heating of START_PRINT (ms), 0 before, and length of the wait read in the macro */
+    settled = 0
+    soakGuess = 0
     clock!: ReturnType<typeof setInterval>
     retry!: ReturnType<typeof setInterval>
     audio: AudioContext | null = null
@@ -301,6 +306,8 @@ export default class TetrisPage extends Mixins(TetrisMixin) {
             connected: this.online,
             lostFor: this.lostFor,
             events,
+            settledAt: this.settled,
+            soakGuess: this.soakGuess,
             now: this.now,
         })
     }
@@ -333,8 +340,8 @@ export default class TetrisPage extends Mixins(TetrisMixin) {
     get readouts(): ReadoutItem[] {
         const { nozzle, bed } = this.view.status
         const settings = this.$store.state.printer.configfile?.settings ?? {}
-        // during the wait of START_PRINT nothing would be done before its end
-        const disabled = !this.online || !this.klipperReadyForGui || this.status.deaf > 0
+        // during START_PRINT nothing would be done before its end
+        const disabled = !this.online || !this.klipperReadyForGui || this.status.deaf
         const ago = `il y a ${this.lostFor < 90 ? `${Math.round(this.lostFor)} s` : formatDuration(this.lostFor)}`
         const trend = (heater: { temperature: number; target: number }, steady: string): string => {
             if (!this.online) return ago
@@ -476,6 +483,32 @@ export default class TetrisPage extends Mixins(TetrisMixin) {
 
     removed(): void {
         this.$store.dispatch('printer/sendGcode', 'SDCARD_RESET_FILE')
+    }
+
+    /**
+     * Looks once a second for the end of the heating, until it is found. Done here and not in a getter, which
+     * would subscribe to every reading of the history.
+     */
+    @Watch('now')
+    followHeating(): void {
+        if (this.status.mode !== 'prep') {
+            if (this.status.mode !== 'off') this.settled = this.soakGuess = 0
+            return
+        }
+        if (this.settled > 0) return
+
+        const { bed, nozzle, totalDuration } = this.view.status
+        const source: PrinterTempHistoryStateSourceEntry[] = this.$store.state.printer.tempHistory?.source ?? []
+        const readings = source.map((entry) => ({
+            date: entry.date.getTime(),
+            bed: Number(entry['heater_bed-temperature'] ?? 0),
+            nozzle: Number(entry['extruder-temperature'] ?? 0),
+        }))
+        const start = this.now - totalDuration * 1000
+        const macro = this.$store.state.printer.configfile?.settings?.['gcode_macro start_print']?.gcode ?? ''
+        const first = readings.find((reading) => reading.date >= start)
+        this.soakGuess = soakMinutes(macro, first?.bed ?? bed.temperature, bed.target) ?? 0
+        this.settled = settledAt(readings, start, bed.target, nozzle.target)
     }
 
     get glassOpacity(): number {

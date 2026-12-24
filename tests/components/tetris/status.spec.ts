@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { explain, readStatus, StatusInput } from '@/components/tetris/status'
+import { explain, readStatus, settledAt, StatusInput } from '@/components/tetris/status'
 
 const NOW = new Date('2026-12-22T09:00:00').getTime()
 
@@ -22,6 +22,8 @@ function input(change: Partial<StatusInput> = {}): StatusInput {
         nozzle: { temperature: 215, target: 215 },
         bed: { temperature: 60, target: 60 },
         events: [],
+        settledAt: 0,
+        soakGuess: 0,
         now: NOW,
         ...change,
     }
@@ -42,22 +44,61 @@ describe('readStatus', () => {
         expect(readStatus(input({ state: 'paused' }))).toMatchObject({ mode: 'pause', note: 'couche 308 sur 833' })
     })
 
-    it('counts the wait of START_PRINT down from its message', () => {
-        const status = readStatus(input({ ...preparing, events: [soak(250)] }))
-        expect(status).toMatchObject({ mode: 'prep', word: '8 min', soakMinutes: 12 })
-        expect(status.deaf).toBeCloseTo(470)
+    it('heats first, whatever the message of the wait says: Klipper sends it at the launch', () => {
+        const heating = readStatus(input({ ...preparing, bed: { temperature: 41, target: 60 }, events: [soak(250)] }))
+        expect(heating).toMatchObject({
+            mode: 'prep',
+            word: 'Chauffe',
+            note: 'puis 12 min pour stabiliser le plateau',
+            waiting: 0,
+            deaf: true,
+        })
+        expect(heating.steps[1]).toMatchObject({ state: 'next', detail: '12 min' })
+    })
+
+    it('counts the wait down from the end of the heating', () => {
+        const status = readStatus(input({ ...preparing, events: [soak(700)], settledAt: NOW - 250000 }))
+        expect(status).toMatchObject({ mode: 'prep', word: '8 min', soakMinutes: 12, deaf: true })
+        expect(status.waiting).toBeCloseTo(470)
         expect(status.steps.map((step) => step.state)).toEqual(['done', 'now', 'next', 'next', 'next', 'next'])
+        // the message is gone from the console: the macro itself tells
+        expect(readStatus(input({ ...preparing, soakGuess: 5, settledAt: NOW - 60000 })).word).toBe('4 min')
+    })
+
+    it('finds the end of the heating: the bed first, then the nozzle, both steady', () => {
+        const run = (bed: (i: number) => number, nozzle: (i: number) => number) =>
+            Array.from({ length: 900 }, (_, i) => ({ date: NOW + i * 1000, bed: bed(i), nozzle: nozzle(i) }))
+        const slow = run(
+            (i) => Math.min(60, 22 + i * 0.1),
+            (i) => Math.min(140, 25 + i * 2)
+        )
+        expect((settledAt(slow, NOW, 60, 140) - NOW) / 1000).toBeGreaterThan(365)
+        expect((settledAt(slow, NOW, 60, 140) - NOW) / 1000).toBeLessThan(390)
+        // bed already hot, only the nozzle heats
+        const hot = run(
+            () => 60,
+            (i) => Math.min(140, 25 + i * 2)
+        )
+        expect((settledAt(hot, NOW, 60, 140) - NOW) / 1000).toBeLessThan(65)
+        // crossing the target at full speed is not holding it
+        expect(settledAt(slow.slice(0, 300), NOW, 60, 140)).toBe(0)
+        // what the heaters did before this print does not count
+        expect(settledAt(hot, NOW + 899500, 60, 140)).toBe(0)
+        expect(settledAt(hot, NOW, 0, 140)).toBe(0)
     })
 
     it('follows the next steps, and ignores the wait of an earlier print', () => {
         const step = (change: Partial<StatusInput>) =>
             readStatus(input({ ...preparing, ...change })).steps.findIndex((item) => item.state === 'now')
+        const settled = NOW - 730000
         expect(step({ events: [] })).toBe(0)
-        expect(step({ totalDuration: 60, events: [soak(600)] })).toBe(0)
-        expect(step({ events: [soak(730)] })).toBe(2)
-        expect(step({ events: [soak(730), at(5, '// probe at 200.000,150.000 is z=0.0125')] })).toBe(3)
-        expect(step({ events: [soak(730)], nozzle: { temperature: 180, target: 215 } })).toBe(4)
-        expect(step({ events: [soak(730)], nozzle: { temperature: 214, target: 215 } })).toBe(5)
+        expect(readStatus(input({ ...preparing, totalDuration: 60, events: [soak(600)] })).soakMinutes).toBe(0)
+        expect(step({ events: [soak(800)], settledAt: settled })).toBe(2)
+        const probe = at(5, '// probe at 200.000,150.000 is z=0.0125')
+        expect(step({ events: [soak(800), probe], settledAt: settled })).toBe(3)
+        const heating = { events: [soak(800)], settledAt: settled }
+        expect(step({ ...heating, nozzle: { temperature: 180, target: 215 } })).toBe(4)
+        expect(step({ ...heating, nozzle: { temperature: 214, target: 215 } })).toBe(5)
     })
 
     it('says when the part can be taken off', () => {

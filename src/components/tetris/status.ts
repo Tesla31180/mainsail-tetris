@@ -11,7 +11,13 @@ export const BED_COLD = 35
 /** START_PRINT probes with the nozzle at 140 °C: above, it is heating up to print */
 const PROBING_TEMP = 150
 const TOLERANCE = 3
-/** message of START_PRINT before its G4 (macros/impression.cfg) */
+/** M190 and M109 give way within 1 °C, once the temperature hardly moves any more (°C over 3 readings) */
+const SETTLED = 1
+const STILL = 0.4
+/**
+ * Length of the wait (macros/impression.cfg). Klipper evaluates the whole macro before it runs it, so this message
+ * comes at the launch, long before the wait itself: only the temperatures tell when that one starts.
+ */
 const SOAK = /soak plateau\s*:\s*(\d+(?:[.,]\d+)?)\s*min/i
 const PROBE = /probe at -?[\d.]+,/i
 
@@ -41,6 +47,10 @@ export interface StatusInput {
     nozzle: Heater
     bed: Heater
     events: { date: Date; message: string }[]
+    /** when bed and nozzle reached their targets (ms), 0 while they heat: the wait of START_PRINT starts there */
+    settledAt: number
+    /** length of that wait in minutes, read in the macro, for when its message is gone */
+    soakGuess: number
     now: number
 }
 
@@ -57,8 +67,10 @@ export interface MachineStatus {
     rest: string
     note: string
     steps: PrepStep[]
-    /** seconds left before Klipper listens again, 0 when it listens */
-    deaf: number
+    /** Klipper runs START_PRINT as a whole: until its end, any other command waits */
+    deaf: boolean
+    /** seconds left of the wait of START_PRINT, 0 outside it */
+    waiting: number
     soakMinutes: number
     heat: number
     cooling: boolean
@@ -95,27 +107,47 @@ interface Preparation {
     heat: number
 }
 
+export interface TemperatureReading {
+    date: number
+    bed: number
+    nozzle: number
+}
+
+/** When M190 then M109 gave way: the first readings, in this order, where each heater holds its target */
+export function settledAt(readings: TemperatureReading[], since: number, bed: number, nozzle: number): number {
+    const run = readings.filter((reading) => reading.date >= since)
+    const holds = (key: 'bed' | 'nozzle', target: number, i: number) =>
+        Math.abs(run[i][key] - target) <= SETTLED && Math.abs(run[i][key] - run[Math.max(0, i - 3)][key]) <= STILL
+    if (bed <= 0) return 0
+
+    const first = run.findIndex((_, i) => holds('bed', bed, i))
+    if (first < 0) return 0
+    const last = nozzle > 0 ? run.findIndex((_, i) => i >= first && holds('nozzle', nozzle, i)) : first
+    return last < 0 ? 0 : run[last].date
+}
+
 /** Where START_PRINT is. Klipper does not say it: its messages and its targets do */
 export function preparation(input: StatusInput): Preparation {
     const since = input.now - input.totalDuration * 1000 - 30000
     const events = input.events.filter((event) => event.date.getTime() >= since)
     const soak = [...events].reverse().find((event) => SOAK.test(event.message))
-    const minutes = soak ? Number((SOAK.exec(soak.message)?.[1] ?? '0').replace(',', '.')) : 0
-    const end = soak ? soak.date.getTime() + minutes * 60000 : 0
-    const left = soak ? Math.max(0, (end - input.now) / 1000) : 0
+    const minutes = soak ? Number((SOAK.exec(soak.message)?.[1] ?? '0').replace(',', '.')) : input.soakGuess
 
-    if (left > 0) return { step: 1, left, minutes, heat: 0.25 + 0.6 * (1 - left / (minutes * 60)) }
     if (input.nozzle.target > PROBING_TEMP) {
         const hot = input.nozzle.temperature >= input.nozzle.target - TOLERANCE
-        return { step: hot ? 5 : 4, left, minutes, heat: hot ? 1 : 0.95 }
+        return { step: hot ? 5 : 4, left: 0, minutes, heat: hot ? 1 : 0.95 }
     }
-    if (soak) {
+    if (input.settledAt > 0) {
+        const end = input.settledAt + minutes * 60000
+        const left = Math.max(0, (end - input.now) / 1000)
+        if (left > 0) return { step: 1, left, minutes, heat: 0.25 + 0.6 * (1 - left / (minutes * 60)) }
+
         const probing = events.some((event) => event.date.getTime() >= end && PROBE.test(event.message))
         return { step: probing ? 3 : 2, left, minutes, heat: probing ? 0.92 : 0.88 }
     }
 
     const ratio = input.bed.target > 0 ? input.bed.temperature / input.bed.target : 0
-    return { step: 0, left, minutes, heat: 0.06 + 0.19 * clamp(ratio, 0, 1) }
+    return { step: 0, left: 0, minutes, heat: 0.06 + 0.19 * clamp(ratio, 0, 1) }
 }
 
 const STEP_REST = [
@@ -132,7 +164,10 @@ function prepSteps(prep: Preparation, input: StatusInput): PrepStep[] {
     const nozzle = input.nozzle.target > PROBING_TEMP ? `${Math.round(input.nozzle.target)}°` : ''
     const details: [string, string][] = [
         ['Chauffer', `${bed}, buse 140°`],
-        ['Stabiliser le plateau', prep.left > 0 ? `encore ${Math.ceil(prep.left / 60)} min` : ''],
+        [
+            'Stabiliser le plateau',
+            prep.left > 0 ? `encore ${Math.ceil(prep.left / 60)} min` : prep.minutes > 0 ? `${prep.minutes} min` : '',
+        ],
         ['Trouver l’origine', ''],
         ['Palper le plateau', ''],
         ['Chauffer la buse', nozzle],
@@ -153,7 +188,8 @@ export function readStatus(input: StatusInput): MachineStatus {
         rest: 'Tout va bien',
         note: '',
         steps: [],
-        deaf: 0,
+        deaf: false,
+        waiting: 0,
         soakMinutes: 0,
         heat: 0,
         cooling: false,
@@ -227,9 +263,13 @@ export function readStatus(input: StatusInput): MachineStatus {
             mode: 'prep',
             word,
             rest: STEP_REST[prep.step],
-            note: 'avant la première couche',
+            note:
+                prep.step === 0 && prep.minutes > 0
+                    ? `puis ${prep.minutes} min pour stabiliser le plateau`
+                    : 'avant la première couche',
             steps: prepSteps(prep, input),
-            deaf: prep.left,
+            deaf: true,
+            waiting: prep.left,
             soakMinutes: prep.minutes,
             heat: prep.heat,
             title: named(prep.step === 1 ? word : 'Prépare'),
